@@ -7,10 +7,6 @@ Created on Tue Jun  3 16:32:44 2025
 import py4hw
 import punxa_6502
 
-from punxa_6502.structural.microcoding import MicrocodedControlUnit6502
-   
-        
-
         
         
 class MultiCycleAlgorithmicControlUnit6502(py4hw.Logic):
