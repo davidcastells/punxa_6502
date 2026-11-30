@@ -2,7 +2,7 @@
 """
 Created on Wed May 28 16:48:12 2025
 
-@author: 2016570
+@author: dcr
 """
 import py4hw
 
@@ -25,7 +25,7 @@ class SparseMemory(py4hw.Logic):
     def __init__(self, parent:py4hw.Logic, name:str, data_width:int, address_width:int, port:MemoryInterface, endianness='little', mem_base=0):
         super().__init__(parent, name)
         
-        self.port = self.addInterfaceSink('port', port)        
+        self.port = self.addInterfaceSink('', port)        
 
         #self.values = [0] * numRegs
         self.verbose = False
@@ -181,13 +181,18 @@ class SparseMemory(py4hw.Logic):
                 value = value | (self.readByte(address+i) << (i*8))
                 
             self.port.read_data.prepare(value)
-            if (self.verbose): print('reading address ', hex(address+self.mem_base), '=', hex(value))
+            self.port.resp.prepare(1)
+            if (self.verbose): 
+                print('reading address ', hex(address+self.mem_base), '=', hex(value))
 
         elif (self.port.write.get()):
 
             value = self.port.write_data.get()
+            
+            self.port.resp.prepare(1)
 
-            if (self.verbose): print('writing address ', hex(address+self.mem_base), '=', hex(value))
+            if (self.verbose): 
+                print('writing address ', hex(address+self.mem_base), '=', hex(value))
             
             # in little endian less significant byte is stored first
             # 0x0102 would be stored as 0x02 0x01
@@ -198,4 +203,22 @@ class SparseMemory(py4hw.Logic):
                 be = be >> 1
                 value = value >> 8
 
+        else:
+            self.port.resp.prepare(0)
 
+    def verilogBody(self):
+        numcells = 1 << self.port.address.getWidth()
+        w = self.port.read_data.getWidth()
+        
+        s = f'(* ramstyle = "no_rw_check" *) reg [{w-1}:0] mem [0:{numcells-1}];\n'
+        
+        # Asynchronous write block
+        s += 'always @(posedge clk) begin\n'
+        s += '    if (write)\n'
+        s += '        mem[address] = writedata;\n'
+        s += 'end\n\n'
+        
+        # Asynchronous read (combinational assignment)
+        s += 'assign readdata = mem[address];\n'
+
+        return s
