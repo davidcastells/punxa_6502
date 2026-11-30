@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Mon Nov 30 10:57:34 2026
+
+@author: dcr
+"""
+
+import py4hw
+
+
+import punxa_6502 as punxa
+
+from punxa_6502.interactive_commands import *
+
+class ParseHexFile:
+    def __init__(self, filename):
+        self.n = 0
+        with open(filename, 'r') as f:
+            self.lines = f.readlines()
+            
+    def parseLine(self, line):
+        line = line.strip()
+        
+        if not(line.startswith(':')):
+            return None, None, None
+        
+        line = line[1:] # remove 
+        
+        byte_count_str = line[0:2]
+        address_str = line[2:6]
+        record_type_str = line[6:8]
+        data_str = line[8:-2] # Data is everything between record type and checksum
+        checksum_str = line[-2:]
+        
+        byte_count = int(byte_count_str, 16)
+        address = int(address_str, 16)
+        record_type = int(record_type_str, 16)
+        provided_checksum = int(checksum_str, 16)
+
+        data_bytes = []
+
+        if record_type == 0x00:
+            for i in range(0, len(data_str), 2):
+                data_bytes.append(int(data_str[i:i+2], 16))
+            
+        return record_type, address, data_bytes
+
+def buildHw(arch):
+    # arch selects the architecture of the processor
+    # 'sc' means single cycle
+    # 'mc' means multi cycle
+    global hw
+    global cpu
+    global mem
+    global uart
+    
+    import punxa_6502.interactive_commands as cmd
+    from py4hw.external.platforms.terasic import DE0
+    
+    hw = DE0()
+    
+    key = hw.getInputKey()
+    keys = hw.wires('key', key.getWidth(), 1)
+        
+    reset = keys[0]
+    irq = hw.wire('irq')
+    nmi = hw.wire('nmi')
+    
+    mem_width = 8
+    mem_base = 0
+    
+    port_c = punxa.MemoryInterface(hw, 'port_c', mem_width, 16)
+    port_m = punxa.MemoryInterface(hw, 'port_m', mem_width, 12)
+    port_u = punxa.MemoryInterface(hw, 'port_u', mem_width, 2)
+    
+    serial = punxa.SerialInterface(hw, 'serial')
+    
+    #memory = punxa.SparseMemory(hw, 'main_memory', mem_width, 32, port_m, mem_base=mem_base)
+    
+    from py4hw.external.altera.ip.alt import alt_sync_ram
+    memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
+                          port_m.write, port_m.read_data, init_file='hello.ihx')
+    
+    UART_BASE = 0xE000
+    
+    bus = punxa.MultiplexedBusStructural(hw, 'bus', port_c, [(port_m, mem_base),
+                                          #(port_t, test_base),
+                                          #(port_d, 0x01BFF00000),
+                                          (port_u, UART_BASE),
+                                          #(port_p, 0xFFF1100000),
+                                          #(port_l, 0xFFF1020000)
+                                          ])
+    
+    
+    
+    parser = ParseHexFile('hello.ihx')
+        
+    for line in parser.lines:
+        linetype, address, data = parser.parseLine(line)
+        
+        #print(linetype, f'{address:04X}', data)
+        
+        if (linetype == 0x00):
+            for i in range(len(data)):
+                ea = address+i # effective address
+                
+                
+                if (ea == 0xFFFA):
+                    nmi_lo = data[i]
+                elif (ea == 0xFFFB):
+                    nmi_hi = data[i]
+                elif (ea == 0xFFFC):
+                    reset_lo = data[i]
+                elif (ea == 0xFFFD):
+                    reset_hi = data[i]
+                elif (ea == 0xFFFE):
+                    irq_lo = data[i]
+                elif (ea == 0xFFFF):
+                    irq_hi = data[i]
+                
+                    
+    
+    
+    
+    if (arch == 'sc'):
+        print('Building Single Cycle Algorithmic Model')
+        cpu = punxa.SingleCycle6502(hw, 'cpu', port_c, reset, irq, nmi, 0)
+        
+        from punxa_6502.behavioral.uart_6551 import Uart6551
+        uart = Uart6551(hw, 'uart', port_u, reset, serial)
+        
+        cpu.nmi_address = (nmi_hi << 8) | nmi_lo
+        cpu.reset_address = (reset_hi << 8) | reset_lo
+        cpu.irq = (irq_hi << 8) | irq_lo
+        
+        cpu.pc = cpu.reset_address
+        
+    elif (arch == 'mc'):
+        print('Building Multi Cycle Structural Datapath + Algorithmic Control Unit Model')
+        cpu = punxa.MultiCycle6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
+    
+        from punxa_6502.structural.uart_6551 import Uart6551
+        uart = Uart6551(hw, 'uart', port_u, reset, serial)
+    
+    # Load symbols
+    symbols = punxa.readSymbols('hello.map')
+    
+    for symbol, add in symbols:
+        cpu.symbols[add] = symbol
+    
+    
+    cmd._ci_mem = memory
+    cmd._ci_cpu = cpu
+    cmd._ci_uart = uart
+
+    if (arch == 'mc'):
+        global wvf
+        datapath = cpu.children['datapath']
+        watch = []
+        watch.extend( py4hw.debug.getInterfaceWires(port_c))
+        watch.append( datapath._wires['q_PC_lo'])
+        watch.append( datapath._wires['q_PC_hi'])
+        #watch.extend( py4hw.debug.getPorts(cpu.children['datapath'].children['alu']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['SP']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['control']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['select_b']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['PC_lo']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['Y']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['C']))
+        #watch.extend( py4hw.debug.getPorts(cpu.children['Z']))
+        watch.append(serial.tx)
+        wvf = py4hw.Waveform(hw, 'wvf', watch)
+    
+buildHw('mc')    
+
+rtl = py4hw.VerilogGenerator(hw)
