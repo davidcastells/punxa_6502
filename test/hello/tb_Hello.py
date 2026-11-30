@@ -72,11 +72,9 @@ def buildHw(arch):
     
     memory = punxa.SparseMemory(hw, 'main_memory', mem_width, 32, port_m, mem_base=mem_base)
     
-    uart = punxa.Uart6551(hw, 'uart', port_u, reset, serial)
-    
     UART_BASE = 0xE000
     
-    bus = punxa.MultiplexedBus(hw, 'bus', port_c, [(port_m, mem_base),
+    bus = punxa.MultiplexedBusStructural(hw, 'bus', port_c, [(port_m, mem_base),
                                           #(port_t, test_base),
                                           #(port_d, 0x01BFF00000),
                                           (port_u, UART_BASE),
@@ -131,6 +129,9 @@ def buildHw(arch):
         print('Building Single Cycle Algorithmic Model')
         cpu = punxa.SingleCycle6502(hw, 'cpu', port_c, reset, irq, nmi, 0)
         
+        from punxa_6502.behavioral.uart_6551 import Uart6551
+        uart = Uart6551(hw, 'uart', port_u, reset, serial)
+        
         cpu.nmi_address = (nmi_hi << 8) | nmi_lo
         cpu.reset_address = (reset_hi << 8) | reset_lo
         cpu.irq = (irq_hi << 8) | irq_lo
@@ -141,6 +142,8 @@ def buildHw(arch):
         print('Building Multi Cycle Structural Datapath + Algorithmic Control Unit Model')
         cpu = punxa.MultiCycle6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
     
+        from punxa_6502.structural.uart_6551 import Uart6551
+        uart = Uart6551(hw, 'uart', port_u, reset, serial)
     
     # Load symbols
     symbols = punxa.readSymbols('hello.map')
@@ -151,12 +154,16 @@ def buildHw(arch):
     
     cmd._ci_mem = memory
     cmd._ci_cpu = cpu
+    cmd._ci_uart = uart
 
     if (arch == 'mc'):
         global wvf
-        watch = py4hw.debug.getInterfaceWires(port_c)
-        watch.extend( py4hw.debug.getPorts(cpu.children['datapath'].children['alu']))
-        #watch.extend( py4hw.debug.getPorts(cpu.children['PC']))
+        datapath = cpu.children['datapath']
+        watch = []
+        watch.extend( py4hw.debug.getInterfaceWires(port_c))
+        watch.append( datapath._wires['q_PC_lo'])
+        watch.append( datapath._wires['q_PC_hi'])
+        #watch.extend( py4hw.debug.getPorts(cpu.children['datapath'].children['alu']))
         #watch.extend( py4hw.debug.getPorts(cpu.children['SP']))
         #watch.extend( py4hw.debug.getPorts(cpu.children['control']))
         #watch.extend( py4hw.debug.getPorts(cpu.children['select_b']))
@@ -164,6 +171,7 @@ def buildHw(arch):
         #watch.extend( py4hw.debug.getPorts(cpu.children['Y']))
         #watch.extend( py4hw.debug.getPorts(cpu.children['C']))
         #watch.extend( py4hw.debug.getPorts(cpu.children['Z']))
+        watch.append(serial.tx)
         wvf = py4hw.Waveform(hw, 'wvf', watch)
     
 buildHw('mc')    
