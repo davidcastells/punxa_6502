@@ -150,7 +150,7 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
     OPCODE_BCS_REL =    0xB0
     OPCODE_LDA_INDY =   0xB1
     # # 0xB2, 0xB3, B4 (illegal/undocumented) (LDY ZP,X was 0xB4 - this is for 65C02)
-    OPCODE_LDY_ZPX =    0xB4 # This is a 65C02 legal opcode, but was illegal on NMOS. Assuming you want legal NMOS.
+    OPCODE_LDY_ZPX =    0xB4 # This is a 65C02 legal opcode, but was illegal on NMOS. 
     OPCODE_LDA_ZPX =    0xB5
     OPCODE_LDX_ZPY =    0xB6
     
@@ -349,14 +349,13 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
         #print(f'Fetch ops {pc:04X}')
         control = self.control
         control['sel_memory'].prepare(self.MEM_MAR) # select MAR for address
-        control['mem_read'].prepare(1)
-        yield
-        yield
-        control['mem_read'].prepare(0)
-        control['sel_memory'].prepare(self.MEM_PC) 
         control['sel_databus'].prepare(self.DATA_MEM) 
+        control['mem_read'].prepare(1)
         control['e_A'].prepare(1)
         yield
+        yield
+        control['sel_memory'].prepare(self.MEM_PC) 
+        control['sel_databus'].prepare(self.DATA_MEM) 
         control['e_A'].prepare(0)
         control['sel_databus'].prepare(self.DATA_ALU) 
         yield
