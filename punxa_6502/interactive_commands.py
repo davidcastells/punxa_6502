@@ -8,6 +8,7 @@ import punxa_6502
 
 _ci_cpu = None
 _ci_mem = None
+_ci_uart = None
 
 
 def list_commands():
@@ -21,7 +22,7 @@ def list_commands():
     #print('  go          - run until the temporal breakpoint is hit')
     print('  regs        - display the core registers of the processor')
     #print('  reportCSR   - display the content of CSRs')
-    #print('  console     - display the content of the console')
+    print('  console     - display the content of the console')
     #print('  stack       - display the stack from [current] thread')
     print('  dump        - dump (hex) the content of data memory locations')
     
@@ -92,3 +93,7 @@ def regs():
     print( '     = NV-BDIZC')   
     print(f'Flags= {n:01X}{o:01X}1{b:01X}{d:01X}{i:01X}{z:01X}{c:01X}')       
     
+def console():
+    uart = _ci_uart
+    
+    print(uart.getConsole())
