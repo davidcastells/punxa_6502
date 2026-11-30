@@ -286,6 +286,82 @@ OPERAND_SIZE_MAP = {ADDRESSING_IMPLIED : 0,
               ADDRESSING_RELATIVE: 1,
               }    
 
+def encode_opcode(aaa: int, bbb: int, cc: int) -> int:
+    """Pack (aaa, bbb, cc) bit fields into a single 8-bit 6502 opcode."""
+    return ((aaa & 0b111) << 5) | ((bbb & 0b111) << 2) | (cc & 0b11)
+
+
+def decode_opcode(opcode: int) -> tuple[int, int, int]:
+    """Extract (aaa, bbb, cc) bit fields from an 8-bit 6502 opcode."""
+    aaa = (opcode >> 5) & 0b111
+    bbb = (opcode >> 2) & 0b111
+    cc = opcode & 0b11
+    return aaa, bbb, cc
+
+
+# ---------------------------------------------------------------------------
+# cc (bits 1..0) - Instruction group / encoding class
+# ---------------------------------------------------------------------------
+CC_GROUP_0 = 0b00  # Control, branches, BIT, JMP, STx, LDx, CPx
+CC_ALU     = 0b01  # Standard ALU group (ORA, AND, EOR, ADC, STA, LDA, CMP, SBC)
+CC_RMW     = 0b10  # Read-modify-write & X-register ops (ASL, ROL, LSR, ROR, STX, LDX, DEC, INC)
+CC_ILLEGAL = 0b11  # Undocumented / illegal opcodes on NMOS 6502
+
+# ---------------------------------------------------------------------------
+# aaa (bits 7..5) - Primary function within each cc group
+# ---------------------------------------------------------------------------
+# When cc == CC_ALU (0b01)
+AAA_ALU_ORA = 0b000
+AAA_ALU_AND = 0b001
+AAA_ALU_EOR = 0b010
+AAA_ALU_ADC = 0b011
+AAA_ALU_STA = 0b100
+AAA_ALU_LDA = 0b101
+AAA_ALU_CMP = 0b110
+AAA_ALU_SBC = 0b111
+
+# When cc == CC_RMW (0b10)
+AAA_RMW_ASL = 0b000
+AAA_RMW_ROL = 0b001
+AAA_RMW_LSR = 0b010
+AAA_RMW_ROR = 0b011
+AAA_RMW_STX = 0b100
+AAA_RMW_LDX = 0b101
+AAA_RMW_DEC = 0b110
+AAA_RMW_INC = 0b111
+
+# When cc == CC_GROUP_0 (0b00)
+AAA_G0_BRK  = 0b000  # Also PHP (bbb=010), BPL (bbb=100)
+AAA_G0_JSR  = 0b001  # Also PLP (bbb=010), BMI (bbb=100)
+AAA_G0_RTI  = 0b010  # Also PHA (bbb=010), BVC (bbb=100)
+AAA_G0_RTS  = 0b011  # Also PLA (bbb=010), BVS (bbb=100)
+AAA_G0_STY  = 0b100  # Also DEY (bbb=010), BCC (bbb=100)
+AAA_G0_LDY  = 0b101  # Also TAY (bbb=010), BCS (bbb=100)
+AAA_G0_CPY  = 0b110  # Also INY (bbb=010), BNE (bbb=100)
+AAA_G0_CPX  = 0b111  # Also INX (bbb=010), BEQ (bbb=100)
+
+# ---------------------------------------------------------------------------
+# bbb (bits 4..2) - Addressing mode / sub-decode
+# ---------------------------------------------------------------------------
+# Shared across cc == CC_ALU (0b01) and cc == CC_RMW (0b10)
+BBB_IND_X      = 0b000  # (zp,X) for cc=01; #imm for cc=10 (except STX)
+BBB_ZP         = 0b001  # zp
+BBB_IMM        = 0b010  # #imm for cc=01; Accumulator for cc=10 (RMW)
+BBB_ABS        = 0b011  # abs
+BBB_IND_Y      = 0b100  # (zp),Y for cc=01; unused/illegal hole for cc=10
+BBB_ZP_X       = 0b101  # zp,X (or zp,Y when aaa is STX/LDX in cc=10)
+BBB_ABS_Y      = 0b110  # abs,Y for cc=01; unused/illegal hole for cc=10
+BBB_ABS_X      = 0b111  # abs,X (or abs,Y when aaa is LDX in cc=10)
+
+# Specific to cc == CC_GROUP_0 (0b00)
+BBB_G0_IMM_ABS = 0b000  # #imm for LDY/CPY/CPX (aaa >= 101); abs for JSR (aaa=001)
+BBB_G0_ZP      = 0b001  # zp
+BBB_G0_IMP     = 0b010  # Implied (BRK, PHP, PLP, PHA, PLA, DEY, TAY, INY, INX)
+BBB_G0_ABS     = 0b011  # abs
+BBB_G0_REL     = 0b100  # Relative branch (BPL, BMI, BVC, BVS, BCC, BCS, BNE, BEQ)
+BBB_G0_ZP_X    = 0b101  # zp,X (65C02 for LDY 0xB4; NMOS 6502 had 0xB4 undocumented)
+BBB_G0_ABS_X   = 0b111  # abs,X
+
 def ins_to_str(op_code):
     """
     Looks up the mnemonic and addressing mode for a given 6502 opcode.
