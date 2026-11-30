@@ -218,6 +218,9 @@ class InstructionTracer(py4hw.Logic):
 
         if self.retire.get():
             self.pending = True
+            
+    def isSynthesizable(self):
+        return False
 
     def report(self):
         w = self.dp._wires
