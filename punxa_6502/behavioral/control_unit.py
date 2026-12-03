@@ -42,7 +42,7 @@ States (one state = one clock() call of the algorithmic CU):
     S_IDX0..8                   addX_to_MAR(), addY_to_MAR()
     S_RMW0..1                   incMBR(), decMBR()
     S_ST0..1                    storeA/X/Y/MBR(), storeA/X/Y/MBR_ZP()
-    S_LDM0..3                   fetchMAR_A/X/Y/MBR()
+    S_LDM0..3                   fetchMAR_X/Y/MBR(); fetchMAR_A() skips S_LDM2
     S_JMP0..2                   transferMAR_to_PC()
     S_FLAG1                     2nd cycle of CLC/SEC/CLD/SED/CLI/SEI/CLV
     S_INXY1                     2nd cycle of incX()/incY()/decX()/decY()
@@ -66,7 +66,8 @@ States (one state = one clock() call of the algorithmic CU):
     zp           DECODE(PC+1) .. ADL0..3 <access>
     zp,X  zp,Y   DECODE(PC+1) .. ADL0..3 IDX0..8 <access>
     abs          DECODE(PC+1) .. ADL0..3 incPC ADH0..3 <access>
-    <access>     (read = ZPR0..3 in zero page, LDM0..3 otherwise)
+    <access>     (read = ZPR0..3 in zero page, LDM0..3 otherwise;
+                  LDA from MAR: LDM0 LDM1 LDM3)
         store    ST0 ST1 incPC RETIRE
         load     read NZ0 NZ1 incPC RETIRE
         ALU op   read ALU0 ALU1 [BIT2] incPC RETIRE
@@ -82,6 +83,8 @@ States (one state = one clock() call of the algorithmic CU):
 Deviations from ControlUnit6502Algorithmic:
   * an unknown opcode raises an exception in the algorithmic CU; here the FSM
     goes to S_HALT (an exception cannot be synthesized)
+  * fetchMAR_A() leaves mem_read = 1 until the next fetchIR(); here mem_read
+    returns to 0 in S_LDM3, as in fetchMAR_X/Y/MBR(). Same number of cycles.
   * no instruction trace printing (it reads internal datapath wires through
     self.parent, which cannot be transpiled)
 
@@ -1145,19 +1148,27 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.state = self.S_PC_INC
 
                 # ======== byte at MAR -> A/X/Y/MBR (fetchMAR_A/X/Y/MBR) ==========
+                # fetchMAR_A() loads A during the two read cycles (the second one
+                # latches the valid data) and skips S_LDM2
                 case self.S_LDM0:
                     v_sel_memory = self.MEM_MAR
                     v_mem_read = 1
+                    if is_lda:
+                        v_sel_databus = self.DATA_MEM
+                        v_e_A = 1
                     self.state = self.S_LDM1
                 case self.S_LDM1:
                     v_mem_read = 1
-                    self.state = self.S_LDM2
+                    if is_lda:
+                        v_sel_databus = self.DATA_MEM
+                        v_e_A = 1
+                        self.state = self.S_LDM3
+                    else:
+                        self.state = self.S_LDM2
                 case self.S_LDM2:
                     v_sel_memory = self.MEM_PC
                     v_sel_databus = self.DATA_MEM
-                    if is_lda:
-                        v_e_A = 1
-                    elif is_ldx:
+                    if is_ldx:
                         v_e_X = 1
                     elif is_ldy:
                         v_e_Y = 1
@@ -1165,6 +1176,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_MBR = 1
                     self.state = self.S_LDM3
                 case self.S_LDM3:
+                    # mem_read = 0 (default) also after fetchMAR_A()
+                    v_sel_memory = self.MEM_PC
                     v_sel_databus = self.DATA_ALU
                     if is_load:
                         self.state = self.S_NZ0
