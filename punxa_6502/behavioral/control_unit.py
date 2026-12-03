@@ -25,6 +25,9 @@ Implemented instructions:
     BIT                             zp, abs
     INC/DEC                         zp, zp,X, abs
     LDA/LDY/STA/STY/CMP zp,X, LDX/STX zp,Y, JMP abs,
+    LDA/STA/ADC/SBC/AND/ORA/EOR/CMP abs,X, abs,Y
+    LDY/INC/DEC                     abs,X
+    LDX                             abs,Y
     BEQ, BNE, BCC, BCS, BMI, BPL, BVC, BVS
 
 States (one state = one clock() call of the algorithmic CU):
@@ -66,6 +69,7 @@ States (one state = one clock() call of the algorithmic CU):
     zp           DECODE(PC+1) .. ADL0..3 <access>
     zp,X  zp,Y   DECODE(PC+1) .. ADL0..3 IDX0..8 <access>
     abs          DECODE(PC+1) .. ADL0..3 incPC ADH0..3 <access>
+    abs,X  abs,Y DECODE(PC+1) .. ADL0..3 incPC ADH0..3 IDX0..8 <access>
     <access>     (read = ZPR0..3 in zero page, LDM0..3 otherwise;
                   LDA from MAR: LDM0 LDM1 LDM3)
         store    ST0 ST1 incPC RETIRE
@@ -289,6 +293,26 @@ OPCODE_CPY_ABS = 0xCC
 OPCODE_BIT_ABS = 0x2C
 OPCODE_INC_ABS = 0xEE
 OPCODE_DEC_ABS = 0xCE
+OPCODE_LDA_ABSX = 0xBD
+OPCODE_LDY_ABSX = 0xBC
+OPCODE_STA_ABSX = 0x9D
+OPCODE_ADC_ABSX = 0x7D
+OPCODE_SBC_ABSX = 0xFD
+OPCODE_AND_ABSX = 0x3D
+OPCODE_ORA_ABSX = 0x1D
+OPCODE_EOR_ABSX = 0x5D
+OPCODE_CMP_ABSX = 0xDD
+OPCODE_INC_ABSX = 0xFE
+OPCODE_DEC_ABSX = 0xDE
+OPCODE_LDA_ABSY = 0xB9
+OPCODE_LDX_ABSY = 0xBE
+OPCODE_STA_ABSY = 0x99
+OPCODE_ADC_ABSY = 0x79
+OPCODE_SBC_ABSY = 0xF9
+OPCODE_AND_ABSY = 0x39
+OPCODE_ORA_ABSY = 0x19
+OPCODE_EOR_ABSY = 0x59
+OPCODE_CMP_ABSY = 0xD9
 
 # Control outputs driven every cycle (keys of the control dictionary filled by
 # DataPathStructural plus mem_read/mem_write). Not used by the FSM itself.
@@ -499,6 +523,26 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.OPCODE_BIT_ABS = OPCODE_BIT_ABS
         self.OPCODE_INC_ABS = OPCODE_INC_ABS
         self.OPCODE_DEC_ABS = OPCODE_DEC_ABS
+        self.OPCODE_LDA_ABSX = OPCODE_LDA_ABSX
+        self.OPCODE_LDY_ABSX = OPCODE_LDY_ABSX
+        self.OPCODE_STA_ABSX = OPCODE_STA_ABSX
+        self.OPCODE_ADC_ABSX = OPCODE_ADC_ABSX
+        self.OPCODE_SBC_ABSX = OPCODE_SBC_ABSX
+        self.OPCODE_AND_ABSX = OPCODE_AND_ABSX
+        self.OPCODE_ORA_ABSX = OPCODE_ORA_ABSX
+        self.OPCODE_EOR_ABSX = OPCODE_EOR_ABSX
+        self.OPCODE_CMP_ABSX = OPCODE_CMP_ABSX
+        self.OPCODE_INC_ABSX = OPCODE_INC_ABSX
+        self.OPCODE_DEC_ABSX = OPCODE_DEC_ABSX
+        self.OPCODE_LDA_ABSY = OPCODE_LDA_ABSY
+        self.OPCODE_LDX_ABSY = OPCODE_LDX_ABSY
+        self.OPCODE_STA_ABSY = OPCODE_STA_ABSY
+        self.OPCODE_ADC_ABSY = OPCODE_ADC_ABSY
+        self.OPCODE_SBC_ABSY = OPCODE_SBC_ABSY
+        self.OPCODE_AND_ABSY = OPCODE_AND_ABSY
+        self.OPCODE_ORA_ABSY = OPCODE_ORA_ABSY
+        self.OPCODE_EOR_ABSY = OPCODE_EOR_ABSY
+        self.OPCODE_CMP_ABSY = OPCODE_CMP_ABSY
 
         # FSM registers
         self.state = 0
@@ -515,31 +559,35 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
         # ---------------- predecode: operation and addressing mode ----------
         is_lda = (ir == self.OPCODE_LDA_IMM or ir == self.OPCODE_LDA_ABS or ir == self.OPCODE_LDA_ZP
-                or ir == self.OPCODE_LDA_ZPX)
+                or ir == self.OPCODE_LDA_ZPX
+                or ir == self.OPCODE_LDA_ABSX or ir == self.OPCODE_LDA_ABSY)
         is_ldx = (ir == self.OPCODE_LDX_IMM or ir == self.OPCODE_LDX_ZP or ir == self.OPCODE_LDX_ZPY
-                or ir == self.OPCODE_LDX_ABS)
+                or ir == self.OPCODE_LDX_ABS or ir == self.OPCODE_LDX_ABSY)
         is_ldy = (ir == self.OPCODE_LDY_IMM or ir == self.OPCODE_LDY_ZP or ir == self.OPCODE_LDY_ZPX
-                or ir == self.OPCODE_LDY_ABS)
-        is_sta = (ir == self.OPCODE_STA_ZP or ir == self.OPCODE_STA_ABS or ir == self.OPCODE_STA_ZPX)
+                or ir == self.OPCODE_LDY_ABS or ir == self.OPCODE_LDY_ABSX)
+        is_sta = (ir == self.OPCODE_STA_ZP or ir == self.OPCODE_STA_ABS or ir == self.OPCODE_STA_ZPX
+                or ir == self.OPCODE_STA_ABSX or ir == self.OPCODE_STA_ABSY)
         is_stx = (ir == self.OPCODE_STX_ZP or ir == self.OPCODE_STX_ABS or ir == self.OPCODE_STX_ZPY)
         is_sty = (ir == self.OPCODE_STY_ZP or ir == self.OPCODE_STY_ABS or ir == self.OPCODE_STY_ZPX)
         is_adc = (ir == self.OPCODE_ADC_IMM or ir == self.OPCODE_ADC_ZP or ir == self.OPCODE_ADC_ZPX
-                or ir == self.OPCODE_ADC_ABS)
+                or ir == self.OPCODE_ADC_ABS or ir == self.OPCODE_ADC_ABSX or ir == self.OPCODE_ADC_ABSY)
         is_sbc = (ir == self.OPCODE_SBC_IMM or ir == self.OPCODE_SBC_ZP or ir == self.OPCODE_SBC_ZPX
-                or ir == self.OPCODE_SBC_ABS)
+                or ir == self.OPCODE_SBC_ABS or ir == self.OPCODE_SBC_ABSX or ir == self.OPCODE_SBC_ABSY)
         is_and = (ir == self.OPCODE_AND_IMM or ir == self.OPCODE_AND_ZP or ir == self.OPCODE_AND_ZPX
-                or ir == self.OPCODE_AND_ABS)
+                or ir == self.OPCODE_AND_ABS or ir == self.OPCODE_AND_ABSX or ir == self.OPCODE_AND_ABSY)
         is_ora = (ir == self.OPCODE_ORA_IMM or ir == self.OPCODE_ORA_ZP or ir == self.OPCODE_ORA_ZPX
-                or ir == self.OPCODE_ORA_ABS)
+                or ir == self.OPCODE_ORA_ABS or ir == self.OPCODE_ORA_ABSX or ir == self.OPCODE_ORA_ABSY)
         is_eor = (ir == self.OPCODE_EOR_IMM or ir == self.OPCODE_EOR_ZP or ir == self.OPCODE_EOR_ZPX
-                or ir == self.OPCODE_EOR_ABS)
+                or ir == self.OPCODE_EOR_ABS or ir == self.OPCODE_EOR_ABSX or ir == self.OPCODE_EOR_ABSY)
         is_cmp = (ir == self.OPCODE_CMP_IMM or ir == self.OPCODE_CMP_ZP or ir == self.OPCODE_CMP_ZPX
-                or ir == self.OPCODE_CMP_ABS)
+                or ir == self.OPCODE_CMP_ABS or ir == self.OPCODE_CMP_ABSX or ir == self.OPCODE_CMP_ABSY)
         is_cpx = (ir == self.OPCODE_CPX_IMM or ir == self.OPCODE_CPX_ZP or ir == self.OPCODE_CPX_ABS)
         is_cpy = (ir == self.OPCODE_CPY_IMM or ir == self.OPCODE_CPY_ZP or ir == self.OPCODE_CPY_ABS)
         is_bit = (ir == self.OPCODE_BIT_ZP or ir == self.OPCODE_BIT_ABS)
-        is_inc = (ir == self.OPCODE_INC_ZP or ir == self.OPCODE_INC_ZPX or ir == self.OPCODE_INC_ABS)
-        is_dec = (ir == self.OPCODE_DEC_ZP or ir == self.OPCODE_DEC_ZPX or ir == self.OPCODE_DEC_ABS)
+        is_inc = (ir == self.OPCODE_INC_ZP or ir == self.OPCODE_INC_ZPX or ir == self.OPCODE_INC_ABS
+                or ir == self.OPCODE_INC_ABSX)
+        is_dec = (ir == self.OPCODE_DEC_ZP or ir == self.OPCODE_DEC_ZPX or ir == self.OPCODE_DEC_ABS
+                or ir == self.OPCODE_DEC_ABSX)
         is_branch = (ir == self.OPCODE_BEQ_REL or ir == self.OPCODE_BNE_REL or ir == self.OPCODE_BCC_REL
                 or ir == self.OPCODE_BCS_REL or ir == self.OPCODE_BMI_REL or ir == self.OPCODE_BPL_REL
                 or ir == self.OPCODE_BVC_REL or ir == self.OPCODE_BVS_REL)
@@ -571,6 +619,14 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 or ir == self.OPCODE_AND_ABS or ir == self.OPCODE_ORA_ABS or ir == self.OPCODE_EOR_ABS
                 or ir == self.OPCODE_CMP_ABS or ir == self.OPCODE_CPX_ABS or ir == self.OPCODE_CPY_ABS
                 or ir == self.OPCODE_BIT_ABS or ir == self.OPCODE_INC_ABS or ir == self.OPCODE_DEC_ABS)
+        m_absx = (ir == self.OPCODE_LDA_ABSX or ir == self.OPCODE_LDY_ABSX or ir == self.OPCODE_STA_ABSX
+                or ir == self.OPCODE_ADC_ABSX or ir == self.OPCODE_SBC_ABSX or ir == self.OPCODE_AND_ABSX
+                or ir == self.OPCODE_ORA_ABSX or ir == self.OPCODE_EOR_ABSX or ir == self.OPCODE_CMP_ABSX
+                or ir == self.OPCODE_INC_ABSX or ir == self.OPCODE_DEC_ABSX)
+        m_absy = (ir == self.OPCODE_LDA_ABSY or ir == self.OPCODE_LDX_ABSY or ir == self.OPCODE_STA_ABSY
+                or ir == self.OPCODE_ADC_ABSY or ir == self.OPCODE_SBC_ABSY or ir == self.OPCODE_AND_ABSY
+                or ir == self.OPCODE_ORA_ABSY or ir == self.OPCODE_EOR_ABSY or ir == self.OPCODE_CMP_ABSY)
+        m_absxy = (m_absx or m_absy)
 
         # ---------------- default control word ------------------------------
         v_mem_read = 0
@@ -647,7 +703,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 # ======== decode: first cycle of each instruction ================
                 case self.S_DECODE:
                     if (ir == self.OPCODE_NOP or is_transfer or is_branch
-                            or m_imm or m_zpage or m_abs):
+                            or m_imm or m_zpage or m_abs or m_absxy):
                         # instructions starting with incPC(): PC_lo = PC_lo + 1
                         v_alu_op = self.ALU_OP_INC
                         v_alu_sel_PC_lo = 1
@@ -659,7 +715,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                             self.ret_state = self.S_TR0
                         elif m_imm and is_cpxy:
                             self.ret_state = self.S_SAVEA0
-                        elif m_zpage or m_abs:
+                        elif m_zpage or m_abs or m_absxy:
                             # address operand: fetchMAR_lo()
                             self.ret_state = self.S_ADL0
                         else:
@@ -1030,6 +1086,9 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_sel_databus = self.DATA_ALU
                     if ir == self.OPCODE_JMP_ABS:
                         self.state = self.S_JMP0
+                    elif m_absxy:
+                        # absolute indexed: addX_to_MAR() / addY_to_MAR()
+                        self.state = self.S_IDX0
                     elif is_store:
                         self.state = self.S_ST0
                     elif ir == self.OPCODE_INC_ABS:
@@ -1059,7 +1118,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 case self.S_IDX4:
                     # MAR_lo = A (old MAR_lo) + X/Y
                     v_alu_op = self.ALU_OP_ADD_NO_CARRY
-                    if m_zpy:
+                    if m_zpy or m_absy:
                         v_alu_sel_Y = 1
                     else:
                         v_alu_sel_X = 1
@@ -1085,6 +1144,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 case self.S_IDX8:
                     if is_store:
                         self.state = self.S_ST0
+                    elif m_absxy:
+                        self.state = self.S_LDM0
                     else:
                         self.state = self.S_ZPR0
 
