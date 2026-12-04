@@ -15,12 +15,14 @@ Control word convention: every state issues its complete control word, all
 signals default to 0, except sel_memory, which keeps its previous value unless
 a state sets it (as in the algorithmic CU, where e.g. pushP() leaves the stack
 address selected until the next memory access). alu_op also keeps its value in
-S_RETIRE, S_FETCH0..3, CLD/SED/CLI/SEI/CLV and clearC(), because JMP (ind) ends
-with alu_op = INC and those cycles do not set it in the algorithmic CU.
+S_RETIRE, S_FETCH0..3, CLD/SED/CLI/SEI/CLV and clearC(), because JMP (ind),
+BRK and RTI end with alu_op = INC and those cycles do not set it in the
+algorithmic CU.
 
 Implemented instructions:
     NOP, CLC, SEC, CLD, SED, CLI, SEI, CLV, INX, INY, DEX, DEY,
     TAX, TAY, TXA, TYA, TXS, TSX, PHA, PHP, PLA, PLP, JSR, RTS,
+    BRK, RTI,
     LDA/LDX/LDY and CMP/CPX/CPY     #imm, zp, abs
     STA/STX/STY                     zp, abs
     ADC/SBC/AND/ORA/EOR             #imm, zp, zp,X, abs
@@ -49,7 +51,7 @@ States (one state = one clock() call of the algorithmic CU):
     S_ALU0..1, S_BIT2           aluCMP/ADD/SUB/AND/OR/XOR_MBR(), aluBIT_MBR()
     S_IDX0..8                   addX_to_MAR(), addY_to_MAR()
     S_PTR0..1                   incMAR_lo()
-    S_PTR2..5                   fetchZP_MAR_hi(); JMP (ind): fetchMAR_PC_hi()
+    S_PTR2..5                   fetchZP_MAR_hi(); JMP (ind), BRK: fetchMAR_PC_hi()
     S_PTR6..7                   transferMBR_to_MAR_lo()
     S_RMW0..1                   incMBR(), decMBR()
     S_ST0..1                    storeA/X/Y/MBR(), storeA/X/Y/MBR_ZP()
@@ -58,11 +60,13 @@ States (one state = one clock() call of the algorithmic CU):
     S_FLAG1                     2nd cycle of CLC/SEC/CLD/SED/CLI/SEI/CLV
     S_INXY1                     2nd cycle of incX()/incY()/decX()/decY()
     S_TR0..1                    register transfers (transferX_to_S() ...)
-    S_PSHH, S_PSHL              pushPC_hi(), pushPC_lo() 1st cycle
+    S_PSHH, S_PSHL, S_PSHP      pushPC_hi(), pushPC_lo(), pushP() 1st cycle
     S_PSH1, S_DSP0..1           pushA/P/PC_hi/PC_lo() 2nd cycle, decSP()
-    S_ISP0                      incSP() 1st cycle, 2nd pop of RTS
+    S_ISP0                      incSP() 1st cycle, 2nd pop of RTS, 2nd and 3rd of RTI
     S_ISP1, S_POP0..3           incSP() 2nd cycle, popA/MBR/PC_lo/PC_hi()
     S_RFL0..1                   restoreFlags()
+    S_INT0..1                   setI()  (BRK)
+    S_VEC0..3                   loadVector_to_MAR()  (BRK)
     S_CLRC0..1                  clearC()  (LSR)
     S_SH0..1                    aluASL_A(), aluROL_A(), aluROR_A()
     S_SAVEA0..1                 transferA_to_MAR_lo/MAR_hi/MBR()  (save A)
@@ -80,6 +84,11 @@ States (one state = one clock() call of the algorithmic CU):
     PLA          DECODE(SP+1) ISP1 POP0..3 NZ0 NZ1 incPC RETIRE
     PLP          DECODE(SP+1) ISP1 POP0..3 RFL0 RFL1 incPC RETIRE
     RTS          DECODE(SP+1) ISP1 POP0..3 ISP0 ISP1 POP0..3 incPC RETIRE
+    RTI          DECODE(SP+1) ISP1 POP0..3 (P) RFL0 RFL1 ISP0 ISP1 POP0..3 (PC_lo)
+                     ISP0 ISP1 POP0..3 (PC_hi) RETIRE
+    BRK          DECODE(PC+1) .. incPC PSHH PSH1 DSP0 DSP1 PSHL PSH1 DSP0 DSP1
+                     PSHP PSH1 DSP0 DSP1 INT0 INT1 VEC0..3 LDM0..3 (PC_lo)
+                     PTR0..5 (PC_hi) RETIRE
     #imm         DECODE(PC+1) .. OPR0..3 (NZ0 NZ1 | ALU0 ALU1) incPC RETIRE
     CPX/CPY #imm DECODE(PC+1) .. SAVEA0 SAVEA1 TR0 TR1 OPR0..3 ALU0 ALU1
                      RESTA0 RESTA1 incPC RETIRE
@@ -228,6 +237,13 @@ S_CLRC0      = 89     # LSR: C = 0
 S_CLRC1      = 90
 S_SH0        = 91     # shift / rotate A
 S_SH1        = 92
+S_PSHP       = 93     # BRK: push P
+S_INT0       = 94     # BRK: I = 1
+S_INT1       = 95
+S_VEC0       = 96     # BRK: MAR = $FFFF
+S_VEC1       = 97
+S_VEC2       = 98     # BRK: MAR_lo - 1, MAR = $FFFE
+S_VEC3       = 99
 
 # ---- datapath encodings (same values as ControlUnit6502Algorithmic) -------
 DATA_ALU = 0     # sel_databus
@@ -393,6 +409,8 @@ OPCODE_ROL_ABSX = 0x3E
 OPCODE_ROR_ACC = 0x6A
 OPCODE_ROR_ZP  = 0x66
 OPCODE_ROR_ZPX = 0x76
+OPCODE_BRK     = 0x00
+OPCODE_RTI     = 0x40
 
 # Control outputs driven every cycle (keys of the control dictionary filled by
 # DataPathStructural plus mem_read/mem_write). Not used by the FSM itself.
@@ -513,6 +531,13 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.S_CLRC1 = S_CLRC1
         self.S_SH0 = S_SH0
         self.S_SH1 = S_SH1
+        self.S_PSHP = S_PSHP
+        self.S_INT0 = S_INT0
+        self.S_INT1 = S_INT1
+        self.S_VEC0 = S_VEC0
+        self.S_VEC1 = S_VEC1
+        self.S_VEC2 = S_VEC2
+        self.S_VEC3 = S_VEC3
 
         self.DATA_ALU = DATA_ALU
         self.DATA_MEM = DATA_MEM
@@ -675,6 +700,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.OPCODE_ROR_ACC = OPCODE_ROR_ACC
         self.OPCODE_ROR_ZP = OPCODE_ROR_ZP
         self.OPCODE_ROR_ZPX = OPCODE_ROR_ZPX
+        self.OPCODE_BRK = OPCODE_BRK
+        self.OPCODE_RTI = OPCODE_RTI
 
         # FSM registers
         self.state = 0
@@ -786,6 +813,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 or ir == self.OPCODE_SBC_INDY or ir == self.OPCODE_AND_INDY or ir == self.OPCODE_ORA_INDY
                 or ir == self.OPCODE_EOR_INDY or ir == self.OPCODE_CMP_INDY)
         m_ind = (m_indx or m_indy)
+        # PC is loaded from the address in MAR (pointer or interrupt vector)
+        m_pcind = (ir == self.OPCODE_JMP_IND or ir == self.OPCODE_BRK)
 
         # ---------------- default control word ------------------------------
         v_mem_read = 0
@@ -865,7 +894,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
                 # ======== decode: first cycle of each instruction ================
                 case self.S_DECODE:
-                    if (ir == self.OPCODE_NOP or is_transfer or is_branch
+                    if (ir == self.OPCODE_NOP or ir == self.OPCODE_BRK or is_transfer or is_branch
                             or m_imm or m_zpage or m_abs or m_absxy or m_ind):
                         # instructions starting with incPC(): PC_lo = PC_lo + 1
                         v_alu_op = self.ALU_OP_INC
@@ -874,6 +903,9 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.state = self.S_PC_CHK
                         if ir == self.OPCODE_NOP:
                             self.ret_state = self.S_RETIRE
+                        elif ir == self.OPCODE_BRK:
+                            # second incPC(): skip the padding byte
+                            self.ret_state = self.S_PC_INC
                         elif is_transfer:
                             self.ret_state = self.S_TR0
                         elif m_imm and is_cpxy:
@@ -995,7 +1027,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_alu_op = self.ALU_OP_BYPASS
                         v_alu_sel_A = 1
                         self.state = self.S_PSH1
-                    elif ir == self.OPCODE_PLA or ir == self.OPCODE_PLP or ir == self.OPCODE_RTS:
+                    elif (ir == self.OPCODE_PLA or ir == self.OPCODE_PLP or ir == self.OPCODE_RTS
+                            or ir == self.OPCODE_RTI):
                         # popA/MBR/PC_lo() start with incSP(): SP = SP + 1
                         v_alu_op = self.ALU_OP_INC
                         v_alu_sel_SP = 1
@@ -1003,6 +1036,9 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         if ir == self.OPCODE_RTS:
                             # first pop (PC_lo), then the second one
                             self.ret_state = self.S_ISP0
+                        elif ir == self.OPCODE_RTI:
+                            # first pop (P), then PC_lo and PC_hi
+                            self.ret_state = self.S_RFL0
                         self.state = self.S_ISP1
                     else:
                         # unknown or not yet implemented opcode
@@ -1013,6 +1049,9 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_alu_op = self.ALU_OP_INC
                     v_alu_sel_PC_lo = 1
                     v_e_PC_lo = 1
+                    if ir == self.OPCODE_BRK:
+                        # BRK only comes here for its second incPC()
+                        self.ret_state = self.S_PSHH
                     self.state = self.S_PC_CHK
                 case self.S_PC_CHK:
                     if self.alu_C.get():
@@ -1088,9 +1127,10 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         # TXS, TSX, TXA
                         self.state = self.S_RETIRE
 
-                # ======== stack: PHA, PHP, JSR, PLA, PLP, RTS ====================
+                # ======== stack: PHA, PHP, JSR, PLA, PLP, RTS, BRK, RTI ==========
                 case self.S_PSHH:
-                    # pushPC_hi(): mem[01:SP] = PC_hi (PC = last byte of the JSR)
+                    # pushPC_hi(): mem[01:SP] = PC_hi
+                    # (PC = last byte of the JSR, or BRK address + 2)
                     v_sel_memory = self.MEM_SP
                     v_mem_write = 1
                     v_alu_op = self.ALU_OP_BYPASS
@@ -1098,12 +1138,24 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.ret_state = self.S_PSHL
                     self.state = self.S_PSH1
                 case self.S_PSHL:
-                    # pushPC_lo(): mem[01:SP] = PC_lo, then transferMAR_to_PC()
+                    # pushPC_lo(): mem[01:SP] = PC_lo
                     v_sel_memory = self.MEM_SP
                     v_mem_write = 1
                     v_alu_op = self.ALU_OP_BYPASS
                     v_alu_sel_PC_lo = 1
-                    self.ret_state = self.S_JMP0
+                    if ir == self.OPCODE_BRK:
+                        self.ret_state = self.S_PSHP
+                    else:
+                        # JSR: transferMAR_to_PC()
+                        self.ret_state = self.S_JMP0
+                    self.state = self.S_PSH1
+                case self.S_PSHP:
+                    # pushP(): mem[01:SP] = P with bits 4 and 5 set, I still old
+                    v_sel_memory = self.MEM_SP
+                    v_mem_write = 1
+                    v_alu_op = self.ALU_OP_BYPASS
+                    v_alu_sel_P = 1
+                    self.ret_state = self.S_INT0
                     self.state = self.S_PSH1
                 case self.S_PSH1:
                     # push 2nd cycle; sel_memory stays on the stack
@@ -1116,18 +1168,23 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_DSP1
                 case self.S_DSP1:
                     v_alu_op = self.ALU_OP_DEC
-                    if ir == self.OPCODE_JSR_ABS:
-                        # S_PSHL after PC_hi, S_JMP0 after PC_lo
+                    if ir == self.OPCODE_JSR_ABS or ir == self.OPCODE_BRK:
+                        # next push, or S_JMP0 (JSR) / S_INT0 (BRK) after the last
                         self.state = self.ret_state
                     else:
                         self.ret_state = self.S_RETIRE
                         self.state = self.S_PC_INC
                 case self.S_ISP0:
-                    # RTS, popPC_hi(): incSP() 1st cycle
+                    # popPC_lo() of RTI, popPC_hi(): incSP() 1st cycle
                     v_alu_op = self.ALU_OP_INC
                     v_alu_sel_SP = 1
                     v_e_SP = 1
-                    self.ret_state = self.S_RETIRE
+                    if self.ret_state == self.S_RFL0:
+                        # RTI, second pop (PC_lo); one more pop follows
+                        self.ret_state = self.S_ISP0
+                    else:
+                        # last pop (PC_hi)
+                        self.ret_state = self.S_RETIRE
                     self.state = self.S_ISP1
                 case self.S_ISP1:
                     # incSP() 2nd cycle; alu_op = INC is kept during the pop
@@ -1148,13 +1205,14 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_sel_databus = self.DATA_MEM
                     if ir == self.OPCODE_PLA:
                         v_e_A = 1
-                    elif ir == self.OPCODE_PLP:
+                    elif ir == self.OPCODE_PLP or self.ret_state == self.S_RFL0:
+                        # PLP, or first pop of RTI
                         v_e_MBR = 1
                     elif self.ret_state == self.S_ISP0:
-                        # RTS, first pop
+                        # RTS, RTI: PC_lo, one more pop follows
                         v_e_PC_lo = 1
                     else:
-                        # RTS, second pop
+                        # RTS, RTI: last pop
                         v_e_PC_hi = 1
                     self.state = self.S_POP3
                 case self.S_POP3:
@@ -1162,10 +1220,13 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_sel_databus = self.DATA_ALU
                     if ir == self.OPCODE_PLA:
                         self.state = self.S_NZ0
-                    elif ir == self.OPCODE_PLP:
+                    elif ir == self.OPCODE_PLP or self.ret_state == self.S_RFL0:
                         self.state = self.S_RFL0
                     elif self.ret_state == self.S_ISP0:
                         self.state = self.S_ISP0
+                    elif ir == self.OPCODE_RTI:
+                        # no incPC(): BRK pushed the return address itself
+                        self.state = self.S_RETIRE
                     else:
                         # RTS: return address + 1, then ret_state = S_RETIRE
                         self.state = self.S_PC_INC
@@ -1182,8 +1243,41 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_RFL1
                 case self.S_RFL1:
                     v_alu_op = self.ALU_OP_INC
-                    self.ret_state = self.S_RETIRE
-                    self.state = self.S_PC_INC
+                    if ir == self.OPCODE_RTI:
+                        # ret_state is still S_RFL0: S_ISP0 starts the PC_lo pop
+                        self.state = self.S_ISP0
+                    else:
+                        self.ret_state = self.S_RETIRE
+                        self.state = self.S_PC_INC
+
+                # ======== BRK: I = 1, MAR = $FFFE (setI, loadVector_to_MAR) ======
+                # alu_op = DEC is kept from decSP() until S_VEC3
+                case self.S_INT0:
+                    v_alu_op = self.ALU_OP_DEC
+                    v_d_I = 1
+                    v_e_I = 1
+                    self.state = self.S_INT1
+                case self.S_INT1:
+                    v_alu_op = self.ALU_OP_DEC
+                    self.state = self.S_VEC0
+                case self.S_VEC0:
+                    # no ALU operand selected: 0 - 1 = $FF into MAR_lo and MAR_hi
+                    v_alu_op = self.ALU_OP_DEC
+                    v_e_MAR_lo = 1
+                    v_e_MAR_hi = 1
+                    self.state = self.S_VEC1
+                case self.S_VEC1:
+                    v_alu_op = self.ALU_OP_DEC
+                    self.state = self.S_VEC2
+                case self.S_VEC2:
+                    # MAR_lo = $FF - 1 = $FE
+                    v_alu_op = self.ALU_OP_DEC
+                    v_alu_sel_MAR_lo = 1
+                    v_e_MAR_lo = 1
+                    self.state = self.S_VEC3
+                case self.S_VEC3:
+                    # PC_lo = mem[$FFFE], then S_PTR0..5: PC_hi = mem[$FFFF]
+                    self.state = self.S_LDM0
 
                 # ======== byte at PC -> A/X/Y/MBR (fetchA/X/Y/MBR) ===============
                 case self.S_OPR0:
@@ -1465,7 +1559,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     else:
                         self.state = self.S_ALU0
 
-                # ======== (zp,X), (zp),Y: rest of the pointer -> MAR; JMP (ind) ==
+                # ======== (zp,X), (zp),Y: rest of the pointer -> MAR; JMP (ind), BRK
                 case self.S_PTR0:
                     # incMAR_lo(): no carry to MAR_hi, the pointer wraps inside
                     # its page (zero page, and NMOS JMP ($xxFF))
@@ -1479,7 +1573,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_PTR2
                 case self.S_PTR2:
                     # fetchZP_MAR_hi() / fetchMAR_PC_hi()
-                    if ir == self.OPCODE_JMP_IND:
+                    if m_pcind:
                         v_sel_memory = self.MEM_MAR
                     else:
                         v_sel_memory = self.MEM_ZP
@@ -1492,7 +1586,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_PTR4
                 case self.S_PTR4:
                     v_sel_databus = self.DATA_MEM
-                    if ir == self.OPCODE_JMP_IND:
+                    if m_pcind:
                         v_sel_memory = self.MEM_PC
                         v_e_PC_hi = 1
                     else:
@@ -1502,7 +1596,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 case self.S_PTR5:
                     v_sel_databus = self.DATA_ALU
                     v_alu_op = self.ALU_OP_INC
-                    if ir == self.OPCODE_JMP_IND:
+                    if m_pcind:
                         # alu_op = INC is kept until the next instruction
                         self.state = self.S_RETIRE
                     else:
@@ -1576,7 +1670,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_X = 1
                     elif is_ldy:
                         v_e_Y = 1
-                    elif ir == self.OPCODE_JMP_IND:
+                    elif m_pcind:
                         v_e_PC_lo = 1
                     else:
                         v_e_MBR = 1
@@ -1589,7 +1683,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.state = self.S_NZ0
                     elif is_rol:
                         self.state = self.S_SH0
-                    elif ir == self.OPCODE_JMP_IND:
+                    elif m_pcind:
                         # incMAR_lo(), then PC_hi
                         self.state = self.S_PTR0
                     elif is_cpxy:
@@ -1792,7 +1886,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
                 # ======== end of instruction =====================================
                 case self.S_RETIRE:
-                    # alu_op is kept (JMP ind ends with alu_op = INC)
+                    # alu_op is kept (JMP ind, BRK and RTI end with alu_op = INC)
                     v_alu_op = self.alu_op.get()
                     self.retired += 1
                     self.state = self.S_FETCH0
