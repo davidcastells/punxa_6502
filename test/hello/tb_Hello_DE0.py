@@ -60,9 +60,20 @@ def buildHw(arch):
     hw = DE0()
     
     key = hw.getInputKey()
+    switch = hw.getSwitch()
+    
     keys = hw.wires('key', key.getWidth(), 1)
+    switches = hw.wires('switch', switch.getWidth(), 1)
+    py4hw.BitsLSBF(hw, 'key', key, keys)
+    py4hw.BitsLSBF(hw, 'switch', switch, switches)
+    
+    
+    gpio_in, gpio_out, gpio_en = hw.getGPIO(0)
+    
+    py4hw.Constant(hw, 'tx_en', 1, gpio_en[7])
+    
         
-    reset = keys[0]
+    reset = switches[0]
     irq = hw.wire('irq')
     nmi = hw.wire('nmi')
     
@@ -74,6 +85,8 @@ def buildHw(arch):
     port_u = punxa.MemoryInterface(hw, 'port_u', mem_width, 2)
     
     serial = punxa.SerialInterface(hw, 'serial')
+    
+    py4hw.Buf(hw, 'tx', serial.tx, gpio_out[7])
     
     #memory = punxa.SparseMemory(hw, 'main_memory', mem_width, 32, port_m, mem_base=mem_base)
     
