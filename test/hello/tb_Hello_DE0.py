@@ -73,7 +73,8 @@ def buildHw(arch):
     py4hw.Constant(hw, 'tx_en', 1, gpio_en[7])
     
         
-    reset = switches[0]
+    #reset = switches[0]
+    reset = keys[0]
     irq = hw.wire('irq')
     nmi = hw.wire('nmi')
     
@@ -83,6 +84,8 @@ def buildHw(arch):
     port_c = punxa.MemoryInterface(hw, 'port_c', mem_width, 16)
     port_m = punxa.MemoryInterface(hw, 'port_m', mem_width, 12)
     port_u = punxa.MemoryInterface(hw, 'port_u', mem_width, 2)
+    port_p = punxa.MemoryInterface(hw, 'port_p', mem_width, 2)
+    port_t = punxa.MemoryInterface(hw, 'port_t', mem_width, 2)
     
     serial = punxa.SerialInterface(hw, 'serial')
     
@@ -94,46 +97,56 @@ def buildHw(arch):
     memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
                           port_m.write, port_m.read_data, init_file='hello.ihx')
     
+
     UART_BASE = 0xE000
-    
+    PIO_BASE =  0xE010
+    TEMP_BASE = 0xE020
+        
     bus = punxa.MultiplexedBusStructural(hw, 'bus', port_c, [(port_m, mem_base),
-                                          #(port_t, test_base),
                                           #(port_d, 0x01BFF00000),
                                           (port_u, UART_BASE),
-                                          #(port_p, 0xFFF1100000),
+                                          (port_p, PIO_BASE),
+                                          (port_t, TEMP_BASE),
                                           #(port_l, 0xFFF1020000)
                                           ])
     
+
+    print('@dcr MEMORY', len(memory.mem))
     
+    from intelhex import IntelHex
+    ih = IntelHex('hello.ihx')
     
-    parser = ParseHexFile('hello.ihx')
-        
-    for line in parser.lines:
-        linetype, address, data = parser.parseLine(line)
-        
-        #print(linetype, f'{address:04X}', data)
-        
-        if (linetype == 0x00):
-            for i in range(len(data)):
-                ea = address+i # effective address
-                
-                
-                if (ea == 0xFFFA):
-                    nmi_lo = data[i]
-                elif (ea == 0xFFFB):
-                    nmi_hi = data[i]
-                elif (ea == 0xFFFC):
-                    reset_lo = data[i]
-                elif (ea == 0xFFFD):
-                    reset_hi = data[i]
-                elif (ea == 0xFFFE):
-                    irq_lo = data[i]
-                elif (ea == 0xFFFF):
-                    irq_hi = data[i]
-                
-                    
+    nmi_lo =   ih[0xFFFA]
+    nmi_hi =   ih[0xFFFB]
+    reset_lo = ih[0xFFFC]
+    reset_hi = ih[0xFFFD]
+    irq_lo =   ih[0xFFFE]
+    irq_hi =   ih[0xFFFF]
     
-    
+    #parser = ParseHexFile('hello.ihx')
+    #    
+    #for line in parser.lines:
+    #    linetype, address, data = parser.parseLine(line)
+    #    
+    #    #print(linetype, f'{address:04X}', data)
+    #    
+    #    if (linetype == 0x00):
+    #        for i in range(len(data)):
+    #            ea = address+i # effective address
+    #            
+    #            
+    #            if (ea == 0xFFFA):
+    #                nmi_lo = data[i]
+    #            elif (ea == 0xFFFB):
+    #                nmi_hi = data[i]
+    #            elif (ea == 0xFFFC):
+    #                reset_lo = data[i]
+    #            elif (ea == 0xFFFD):
+    #                reset_hi = data[i]
+    #            elif (ea == 0xFFFE):
+    #                irq_lo = data[i]
+    #            elif (ea == 0xFFFF):
+    #                irq_hi = data[i]
     
     if (arch == 'sc'):
         print('Building Single Cycle Algorithmic Model')
@@ -154,6 +167,18 @@ def buildHw(arch):
     
         from punxa_6502.structural.uart_6551 import Uart6551
         uart = Uart6551(hw, 'uart', port_u, reset, serial)
+        
+        from punxa_6502.structural.gpio import ParallelOut
+        pio = hw.wires('bcd', 4, 8)
+        ParallelOut(hw, 'pio', port_p, reset, pio)
+        
+        for i in range(4):
+            hex_port = hw.getOutputHex(i)
+            py4hw.Range(hw, f'hex{i}', pio[i], 6, 0, hex_port)
+            
+        from punxa_6502.structural.temperature import TempSensor
+        TempSensor(hw, 'temp', port_t, reset)
+    
     
     # Load symbols
     symbols = punxa.readSymbols('hello.map')
