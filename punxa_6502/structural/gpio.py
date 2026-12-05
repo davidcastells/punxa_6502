@@ -62,5 +62,5 @@ class ParallelOut(py4hw.Logic):
             write_reg = self.wire(f'write{i}')
             py4hw.And2(self, f'write{i}', mem.write, sel[i], write_reg)
             
-            py4hw.Reg(self, f'reg{i}', mem.writedata, ports[i], enable=write_reg)
+            py4hw.Reg(self, f'reg{i}', mem.write_data, ports[i], enable=write_reg)
 
