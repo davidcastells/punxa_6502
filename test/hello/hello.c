@@ -2,6 +2,8 @@
 #include <stdint.h> // For fixed-width integer types
 
 #define UART_BASE  0xE000
+#define PIO_BASE   0xE010
+#define TEMP_BASE  0xE020
 
 #define UART_DR 0   // Receive Data Register / Transmit Data Register
 #define UART_SR 1   // Status Register
@@ -35,7 +37,104 @@ int putchar(int c)
     return c;
 }
 
+#define SS_A 1
+#define SS_B 2
+#define SS_C 4
+#define SS_D 8
+#define SS_E 16
+#define SS_F 32
+#define SS_G 64
+
+char lut[] = 
+{
+    SS_A | SS_B | SS_C | SS_D | SS_E | SS_F,        // 0
+    SS_B | SS_C,                                    // 1
+    SS_A | SS_B | SS_D | SS_E | SS_G,               // 2
+    SS_A | SS_B | SS_C | SS_D | SS_G,               // 3
+    SS_B | SS_C | SS_F | SS_G ,                     // 4
+    SS_A | SS_C | SS_D | SS_F | SS_G,               // 5
+    SS_A | SS_C | SS_D | SS_E | SS_F | SS_G,        // 6
+    SS_A | SS_B | SS_C ,                            // 7
+    SS_A | SS_B | SS_C | SS_D | SS_E | SS_F | SS_G, // 8
+    SS_A | SS_B | SS_C | SS_D | SS_F | SS_G,        // 9
+};
+
+//   a 
+// f   b
+//   g
+// e   c
+//   d
+void displayNum(signed char i)
+{
+    unsigned char* pDisplay = (unsigned char*) PIO_BASE;
+    
+    pDisplay[3] = 0;
+
+    if (i < 0)
+    {
+        pDisplay[2] = SS_G ;
+        i = -i;
+    }
+    else
+    {
+        pDisplay[2] = 0;
+    }
+    
+    pDisplay[1] = lut[(char) i / 10] ;
+    pDisplay[0] = lut[(char) i % 10] ;
+}
+
+int delay(unsigned int v)
+{
+    unsigned int w = 0;
+    unsigned int x = 0;
+    unsigned int y = 0;
+    unsigned int z = 0;
+    unsigned int r = 0;
+    for (w = 0; w < v; w++)
+    {
+        r += 1;
+    }
+    
+    return r;
+}
+
+void printTemp()
+{
+    unsigned char* pTemp = (unsigned char*) TEMP_BASE;
+    
+    unsigned long int t0 = pTemp[0];
+    unsigned long int t1 = pTemp[1];
+    unsigned long int t2 = pTemp[2];
+    unsigned long int t3 = pTemp[3];
+    unsigned long int t;
+
+    /* printf("Temperature 0  = %d\n\r", t0);
+    printf("Temperature 1  = %d\n\r", t1);
+    printf("Temperature 2  = %d\n\r", t2);
+    printf("Temperature 3  = %d\n\r", t3);*/
+       
+    t = t0 | (t1 << 8) | (t2 << 16) | (t3 << 24);
+        
+    printf("Temperature   = %lu\n\r", t);
+}
+
 void main(void) 
 {
+    signed char i = 0;
+    
     printf("Hello World 6502!\n");
+    
+    while (1)
+    {
+        displayNum(i);
+        i++;
+        
+        delay(-1);
+        
+        if (i > 99)
+            i = -99;
+            
+        printTemp();
+    }
 }
