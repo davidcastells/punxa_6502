@@ -161,6 +161,24 @@ def buildHw(arch):
         
         cpu.pc = cpu.reset_address
         
+    elif (arch == 'be'): 
+        from punxa_6502.behavioral.multicycle_processor import MultiCycleBehavioral6502
+        print('Building Multi Cycle Structural Datapath + Behavioral Control Unit Model')
+        cpu = MultiCycleBehavioral6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
+    
+        from punxa_6502.structural.uart_6551 import Uart6551
+        uart = Uart6551(hw, 'uart', port_u, reset, serial)
+        
+        from punxa_6502.structural.gpio import ParallelOut
+        pio = hw.wires('bcd', 4, 8)
+        ParallelOut(hw, 'pio', port_p, reset, pio)
+        
+        for i in range(4):
+            hex_port = hw.getOutputHex(i)
+            py4hw.Range(hw, f'hex{i}', pio[i], 6, 0, hex_port)
+            
+        from punxa_6502.structural.temperature import TempSensor
+        TempSensor(hw, 'temp', port_t, reset)
     elif (arch == 'mc'):
         print('Building Multi Cycle Structural Datapath + Algorithmic Control Unit Model')
         cpu = punxa.MultiCycle6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
@@ -209,6 +227,7 @@ def buildHw(arch):
         watch.append(serial.tx)
         wvf = py4hw.Waveform(hw, 'wvf', watch)
     
-buildHw('mc')    
+#buildHw('mc')  # microcoded control unit version
+buildHw('be')   # behavioral control unit
 
 rtl = py4hw.VerilogGenerator(hw)
