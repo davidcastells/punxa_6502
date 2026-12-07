@@ -6,8 +6,8 @@ Created on Mon Nov 16 12:31:18 2026
 """
 import py4hw
 
-import punxa_6502
 from punxa_6502.alu import ALU
+import punxa_6502.instruction_decode as id
 
 class ControlUnit6502Algorithmic(py4hw.Logic):
     
@@ -19,207 +19,7 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
     MEM_ZP = 2
     MEM_SP = 3
     
-    OPCODE_BRK =        0x00
-    OPCODE_ORA_INDX =   0x01
-    OPCODE_ORA_ZP =     0x05
-    OPCODE_ASL_ZP =     0x06
-    OPCODE_PHP =        0x08
-    OPCODE_ORA_IMM =    0x09
-    OPCODE_ASL_ACC =    0x0A
-    OPCODE_ORA_ABS =    0x0D
-    OPCODE_ASL_ABS =    0x0E
-    OPCODE_BPL_REL =    0x10
-    OPCODE_ORA_INDY =   0x11
-    OPCODE_ORA_ZPX =    0x15
-    OPCODE_ASL_ZPX =    0x16
-    OPCODE_CLC =        0x18
-    OPCODE_ORA_ABSY =   0x19
-    OPCODE_ORA_ABSX =   0x1D
-    OPCODE_ASL_ABSX =   0x1E
-    OPCODE_JSR_ABS =    0x20
-    OPCODE_AND_INDX =   0x21
-    OPCODE_BIT_ZP =     0x24
-    OPCODE_AND_ZP =     0x25
-    OPCODE_ROL_ZP =     0x26
-    OPCODE_PLP =        0x28
-    OPCODE_AND_IMM =    0x29
-    OPCODE_ROL_ACC =    0x2A
-    OPCODE_BIT_ABS =    0x2C
-    OPCODE_AND_ABS =    0x2D
-    OPCODE_ROL_ABS =    0x2E
-    OPCODE_BMI_REL =    0x30
-    OPCODE_AND_INDY =   0x31
-    OPCODE_AND_ZPX =    0x35
-    OPCODE_ROL_ZPX =    0x36
-    OPCODE_SEC =        0x38
-    OPCODE_AND_ABSY =   0x39
-    OPCODE_AND_ABSX =   0x3D
-    OPCODE_ROL_ABSX =   0x3E
-    OPCODE_RTI =        0x40
-    OPCODE_EOR_INDX =   0x41
-    # # 0x42, 0x43, 0x44 are illegal/undocumented
-    OPCODE_EOR_ZP =     0x45
-    OPCODE_LSR_ZP =     0x46
-    # # 0x47 is illegal/undocumented
-    OPCODE_PHA =        0x48
-    
-    OPCODE_EOR_IMM =    0x49
-    OPCODE_LSR_ACC =    0x4A
-    # # 0x4B is illegal/undocumented
-    OPCODE_JMP_ABS =    0x4C
-    OPCODE_EOR_ABS =    0x4D
-    OPCODE_LSR_ABS =    0x4E
-    # # 0x4F is illegal/undocumented
 
-    # # Row 0x50-0x5F
-    OPCODE_BVC_REL =    0x50
-    OPCODE_EOR_INDY =   0x51
-    # # 0x52, 0x53, 0x54 are illegal/undocumented
-    OPCODE_EOR_ZPX =    0x55
-    OPCODE_LSR_ZPX =    0x56
-    # # 0x57 is illegal/undocumented
-    OPCODE_CLI =        0x58
-    OPCODE_EOR_ABSY =   0x59
-    # # 0x5A, 0x5B, 0x5C are illegal/undocumented
-    OPCODE_EOR_ABSX =   0x5D
-    OPCODE_LSR_ABSX =   0x5E
-    # # 0x5F is illegal/undocumented
-
-    # # Row 0x60-0x6F
-    OPCODE_RTS =        0x60
-    OPCODE_ADC_INDX =   0x61
-    # # 0x62, 0x63, 0x64 are illegal/undocumented
-    OPCODE_ADC_ZP =     0x65
-    OPCODE_ROR_ZP =     0x66
-    # # 0x67 is illegal/undocumented
-    OPCODE_PLA =        0x68
-    OPCODE_ADC_IMM =    0x69
-    OPCODE_ROR_ACC =    0x6A
-    OPCODE_JMP_IND =    0x6C
-    OPCODE_ADC_ABS =    0x6D
-    OPCODE_ROR_ABS =    0x6E
-    # # 0x6F is illegal/undocumented
-
-    # # Row 0x70-0x7F
-    OPCODE_BVS_REL =    0x70
-    OPCODE_ADC_INDY =   0x71
-    # # 0x72, 0x73, 0x74 are illegal/undocumented
-    OPCODE_ADC_ZPX =    0x75
-    OPCODE_ROR_ZPX =    0x76
-    # # 0x77 is illegal/undocumented
-    OPCODE_SEI =        0x78
-    OPCODE_ADC_ABSY =   0x79
-    # # 0x7A, 0x7B, 0x7C are illegal/undocumented
-    OPCODE_ADC_ABSX =   0x7D
-    OPCODE_ROR_ABSX =   0x7E
-    # # 0x7F is illegal/undocumented
-
-    # # Row 0x80-0x8F
-    # # 0x80 is illegal/undocumented
-    OPCODE_STA_INDX =   0x81
-    # # 0x82, 0x83 are illegal/undocumented
-    OPCODE_STY_ZP =     0x84
-    OPCODE_STA_ZP =     0x85
-    OPCODE_STX_ZP =     0x86
-    OPCODE_DEY =        0x88
-    OPCODE_TXA =        0x8A
-    OPCODE_STY_ABS =    0x8C
-    OPCODE_STA_ABS =    0x8D
-    OPCODE_STX_ABS =    0x8E
-    OPCODE_BCC_REL =    0x90
-    OPCODE_STA_INDY =   0x91
-    OPCODE_STY_ZPX =    0x94
-    OPCODE_STA_ZPX =    0x95
-    OPCODE_STX_ZPY =    0x96
-    OPCODE_TYA =        0x98
-    OPCODE_STA_ABSY =   0x99
-    OPCODE_TXS =        0x9A
-    OPCODE_STA_ABSX =   0x9D
-    OPCODE_LDY_IMM =    0xA0
-    OPCODE_LDA_INDX =   0xA1
-    OPCODE_LDX_IMM =    0xA2
-    OPCODE_LDY_ZP =     0xA4
-    OPCODE_LDA_ZP =     0xA5
-    OPCODE_LDX_ZP =     0xA6
-    OPCODE_TAY =        0xA8
-    OPCODE_LDA_IMM =    0xA9
-    OPCODE_TAX =        0xAA
-    OPCODE_LDY_ABS =    0xAC
-    OPCODE_LDA_ABS =    0xAD
-    OPCODE_LDX_ABS =    0xAE
-    OPCODE_BCS_REL =    0xB0
-    OPCODE_LDA_INDY =   0xB1
-    # # 0xB2, 0xB3, B4 (illegal/undocumented) (LDY ZP,X was 0xB4 - this is for 65C02)
-    OPCODE_LDY_ZPX =    0xB4 # This is a 65C02 legal opcode, but was illegal on NMOS. 
-    OPCODE_LDA_ZPX =    0xB5
-    OPCODE_LDX_ZPY =    0xB6
-    
-    # # 0xB7 is illegal/undocumented
-    OPCODE_CLV =        0xB8
-    OPCODE_LDA_ABSY =   0xB9
-    OPCODE_TSX =        0xBA
-    # # 0xBB is illegal/undocumented
-    OPCODE_LDY_ABSX =   0xBC
-    OPCODE_LDA_ABSX =   0xBD
-    OPCODE_LDX_ABSY =   0xBE
-    # # 0xBF is illegal/undocumented
-
-    # # Row 0xC0-0xCF
-    OPCODE_CPY_IMM =    0xC0
-    OPCODE_CMP_INDX =   0xC1
-    # # 0xC2, 0xC3 are illegal/undocumented
-    OPCODE_CPY_ZP =     0xC4
-    OPCODE_CMP_ZP =     0xC5
-    OPCODE_DEC_ZP =     0xC6
-    # # 0xC7 is illegal/undocumented
-    OPCODE_INY =        0xC8
-    OPCODE_CMP_IMM =    0xC9
-    OPCODE_DEX =        0xCA
-    # # 0xCB is illegal/undocumented
-    OPCODE_CPY_ABS =    0xCC
-    OPCODE_CMP_ABS =    0xCD
-    OPCODE_DEC_ABS =    0xCE
-    # # 0xCF is illegal/undocumented
-
-    OPCODE_BNE_REL =    0xD0
-    OPCODE_CMP_INDY =   0xD1
-    # # 0xD2, 0xD3, 0xD4 are illegal/undocumented
-    # _OPCODE_MAP[0xD5] = ('CMP', ADDRESSING_ZEROPAGEX)
-    OPCODE_CMP_ZPX =    0xD5
-    OPCODE_DEC_ZPX =    0xD6
-    # # 0xD7 is illegal/undocumented
-    OPCODE_CLD =        0xD8
-    OPCODE_CMP_ABSY =   0xD9
-    # # 0xDA, 0xDB, 0xDC are illegal/undocumented
-    OPCODE_CMP_ABSX =   0xDD
-    OPCODE_DEC_ABSX =   0xDE
-    # # 0xDF is illegal/undocumented
-
-    # # Row 0xE0-0xEF
-    OPCODE_CPX_IMM =    0xE0
-    OPCODE_SBC_INDX =   0xE1
-    # # 0xE2, 0xE3 are illegal/undocumented
-    OPCODE_CPX_ZP =     0xE4
-    OPCODE_SBC_ZP =     0xE5
-    OPCODE_INC_ZP =     0xE6
-    # # 0xE7 is illegal/undocumented
-    OPCODE_INX =        0xE8
-    OPCODE_SBC_IMM =    0xE9
-    OPCODE_NOP =        0xEA
-    OPCODE_CPX_ABS =    0xEC
-    OPCODE_SBC_ABS =    0xED
-    OPCODE_INC_ABS =    0xEE
-    OPCODE_BEQ_REL =    0xF0
-    OPCODE_SBC_INDY =   0xF1
-    # # 0xF2, 0xF3, 0xF4 are illegal/undocumented
-    OPCODE_SBC_ZPX =    0xF5
-    OPCODE_INC_ZPX =    0xF6
-    # # 0xF7 is illegal/undocumented
-    OPCODE_SED =        0xF8
-    OPCODE_SBC_ABSY =   0xF9
-    # # 0xFA, 0xFB, 0xFC are illegal/undocumented
-    OPCODE_SBC_ABSX =   0xFD
-    OPCODE_INC_ABSX =   0xFE
 
     
     def __init__(self, parent, name:str, reset, status, control):
@@ -3591,307 +3391,307 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
         
         #print(f'INS={op:02X} decoded:', decoded_ins, decoded_addressing, 'should read', toread, 'bytes')
         
-        if (op == self.OPCODE_ADC_ABS):
+        if (op == id.OPCODE_ADC_ABS):
             yield from self.executeADC_ABS()
-        elif (op == self.OPCODE_ADC_ABSX):
+        elif (op == id.OPCODE_ADC_ABSX):
             yield from self.executeADC_ABSX()
-        elif (op == self.OPCODE_ADC_ABSY):
+        elif (op == id.OPCODE_ADC_ABSY):
             yield from self.executeADC_ABSY()
-        elif (op == self.OPCODE_ADC_IMM):
+        elif (op == id.OPCODE_ADC_IMM):
             yield from self.executeADC_IMM()
-        elif (op == self.OPCODE_ADC_INDX):
+        elif (op == id.OPCODE_ADC_INDX):
             yield from self.executeADC_INDX()
-        elif (op == self.OPCODE_ADC_INDY):
+        elif (op == id.OPCODE_ADC_INDY):
             yield from self.executeADC_INDY()
-        elif (op == self.OPCODE_ADC_ZP):
+        elif (op == id.OPCODE_ADC_ZP):
             yield from self.executeADC_ZP()
-        elif (op == self.OPCODE_ADC_ZPX):
+        elif (op == id.OPCODE_ADC_ZPX):
             yield from self.executeADC_ZPX()
-        elif (op == self.OPCODE_AND_ABS):
+        elif (op == id.OPCODE_AND_ABS):
             yield from self.executeAND_ABS()
-        elif (op == self.OPCODE_AND_ABSX):
+        elif (op == id.OPCODE_AND_ABSX):
             yield from self.executeAND_ABSX()
-        elif (op == self.OPCODE_AND_ABSY):
+        elif (op == id.OPCODE_AND_ABSY):
             yield from self.executeAND_ABSY()
-        elif (op == self.OPCODE_AND_IMM):
+        elif (op == id.OPCODE_AND_IMM):
             yield from self.executeAND_IMM()
-        elif (op == self.OPCODE_AND_INDX):
+        elif (op == id.OPCODE_AND_INDX):
             yield from self.executeAND_INDX()
-        elif (op == self.OPCODE_AND_INDY):
+        elif (op == id.OPCODE_AND_INDY):
             yield from self.executeAND_INDY()
-        elif (op == self.OPCODE_AND_ZP):
+        elif (op == id.OPCODE_AND_ZP):
             yield from self.executeAND_ZP()
-        elif (op == self.OPCODE_AND_ZPX):
+        elif (op == id.OPCODE_AND_ZPX):
             yield from self.executeAND_ZPX()
-        elif (op == self.OPCODE_ASL_ABS):
+        elif (op == id.OPCODE_ASL_ABS):
             yield from self.executeASL_ABS()
-        elif (op == self.OPCODE_ASL_ABSX):
+        elif (op == id.OPCODE_ASL_ABSX):
             yield from self.executeASL_ABSX()
-        elif (op == self.OPCODE_ASL_ACC):
+        elif (op == id.OPCODE_ASL_ACC):
             yield from self.executeASL_ACC()
-        elif (op == self.OPCODE_ASL_ZP):
+        elif (op == id.OPCODE_ASL_ZP):
             yield from self.executeASL_ZP()
-        elif (op == self.OPCODE_ASL_ZPX):
+        elif (op == id.OPCODE_ASL_ZPX):
             yield from self.executeASL_ZPX()
-        elif (op == self.OPCODE_BCC_REL):
+        elif (op == id.OPCODE_BCC_REL):
             yield from self.executeBCC_REL()   
-        elif (op == self.OPCODE_BCS_REL):
+        elif (op == id.OPCODE_BCS_REL):
             yield from self.executeBCS_REL()
-        elif (op == self.OPCODE_BEQ_REL):
+        elif (op == id.OPCODE_BEQ_REL):
             yield from self.executeBEQ_REL()
-        elif (op == self.OPCODE_BIT_ABS):
+        elif (op == id.OPCODE_BIT_ABS):
             yield from self.executeBIT_ABS()
-        elif (op == self.OPCODE_BIT_ZP):
+        elif (op == id.OPCODE_BIT_ZP):
             yield from self.executeBIT_ZP()
-        elif (op == self.OPCODE_BMI_REL):
+        elif (op == id.OPCODE_BMI_REL):
             yield from self.executeBMI_REL()
-        elif (op == self.OPCODE_BNE_REL):
+        elif (op == id.OPCODE_BNE_REL):
             yield from self.executeBNE_REL()
-        elif (op == self.OPCODE_BPL_REL):
+        elif (op == id.OPCODE_BPL_REL):
             yield from self.executeBPL_REL()
-        elif (op == self.OPCODE_BVC_REL):
+        elif (op == id.OPCODE_BVC_REL):
             yield from self.executeBVC_REL()
-        elif (op == self.OPCODE_BVS_REL):
+        elif (op == id.OPCODE_BVS_REL):
             yield from self.executeBVS_REL()
-        elif (op == self.OPCODE_BRK):
+        elif (op == id.OPCODE_BRK):
             yield from self.executeBRK()
-        elif (op == self.OPCODE_CLC):
+        elif (op == id.OPCODE_CLC):
             yield from  self.executeCLC()
-        elif (op == self.OPCODE_CLD):
+        elif (op == id.OPCODE_CLD):
             yield from  self.executeCLD()
-        elif (op == self.OPCODE_CLI):
+        elif (op == id.OPCODE_CLI):
             yield from self.executeCLI()
-        elif (op == self.OPCODE_CLV):
+        elif (op == id.OPCODE_CLV):
             yield from self.executeCLV()
-        elif (op == self.OPCODE_CMP_ABS):
+        elif (op == id.OPCODE_CMP_ABS):
             yield from self.executeCMP_ABS()
-        elif (op == self.OPCODE_CMP_ABSX):
+        elif (op == id.OPCODE_CMP_ABSX):
             yield from self.executeCMP_ABSX()
-        elif (op == self.OPCODE_CMP_ABSY):
+        elif (op == id.OPCODE_CMP_ABSY):
             yield from self.executeCMP_ABSY()            
-        elif (op == self.OPCODE_CMP_IMM):
+        elif (op == id.OPCODE_CMP_IMM):
             yield from self.executeCMP_IMM()
-        elif (op == self.OPCODE_CMP_INDX):
+        elif (op == id.OPCODE_CMP_INDX):
             yield from self.executeCMP_INDX()
-        elif (op == self.OPCODE_CMP_INDY):
+        elif (op == id.OPCODE_CMP_INDY):
             yield from self.executeCMP_INDY()
-        elif (op == self.OPCODE_CMP_ZP):
+        elif (op == id.OPCODE_CMP_ZP):
             yield from self.executeCMP_ZP()
-        elif (op == self.OPCODE_CMP_ZPX):
+        elif (op == id.OPCODE_CMP_ZPX):
             yield from self.executeCMP_ZPX()
-        elif (op == self.OPCODE_CPX_ABS):
+        elif (op == id.OPCODE_CPX_ABS):
             yield from self.executeCPX_ABS()
-        elif (op == self.OPCODE_CPX_IMM):
+        elif (op == id.OPCODE_CPX_IMM):
             yield from self.executeCPX_IMM()
-        elif (op == self.OPCODE_CPX_ZP):
+        elif (op == id.OPCODE_CPX_ZP):
             yield from self.executeCPX_ZP()
-        elif (op == self.OPCODE_CPY_ABS):
+        elif (op == id.OPCODE_CPY_ABS):
             yield from self.executeCPY_ABS()
-        elif (op == self.OPCODE_CPY_IMM):
+        elif (op == id.OPCODE_CPY_IMM):
             yield from self.executeCPY_IMM()
-        elif (op == self.OPCODE_CPY_ZP):
+        elif (op == id.OPCODE_CPY_ZP):
             yield from self.executeCPY_ZP()
-        elif (op == self.OPCODE_DEC_ABS):
+        elif (op == id.OPCODE_DEC_ABS):
             yield from self.executeDEC_ABS()
-        elif (op == self.OPCODE_DEC_ABSX):
+        elif (op == id.OPCODE_DEC_ABSX):
             yield from self.executeDEC_ABSX()
-        elif (op == self.OPCODE_DEC_ZP):
+        elif (op == id.OPCODE_DEC_ZP):
             yield from self.executeDEC_ZP()
-        elif (op == self.OPCODE_DEC_ZPX):
+        elif (op == id.OPCODE_DEC_ZPX):
             yield from self.executeDEC_ZPX()
-        elif (op == self.OPCODE_DEX):
+        elif (op == id.OPCODE_DEX):
             yield from self.executeDEX()
-        elif (op == self.OPCODE_DEY):
+        elif (op == id.OPCODE_DEY):
             yield from self.executeDEY()
-        elif (op == self.OPCODE_EOR_ABS):
+        elif (op == id.OPCODE_EOR_ABS):
             yield from self.executeEOR_ABS()
-        elif (op == self.OPCODE_EOR_ABSX):
+        elif (op == id.OPCODE_EOR_ABSX):
             yield from self.executeEOR_ABSX()
-        elif (op == self.OPCODE_EOR_ABSY):
+        elif (op == id.OPCODE_EOR_ABSY):
             yield from self.executeEOR_ABSY()
-        elif (op == self.OPCODE_EOR_IMM):
+        elif (op == id.OPCODE_EOR_IMM):
             yield from self.executeEOR_IMM()
-        elif (op == self.OPCODE_EOR_INDX):
+        elif (op == id.OPCODE_EOR_INDX):
             yield from self.executeEOR_INDX()
-        elif (op == self.OPCODE_EOR_INDY):
+        elif (op == id.OPCODE_EOR_INDY):
             yield from self.executeEOR_INDY()
-        elif (op == self.OPCODE_EOR_ZP):
+        elif (op == id.OPCODE_EOR_ZP):
             yield from self.executeEOR_ZP()
-        elif (op == self.OPCODE_EOR_ZPX):
+        elif (op == id.OPCODE_EOR_ZPX):
             yield from self.executeEOR_ZPX()
-        elif (op == self.OPCODE_INC_ABS):
+        elif (op == id.OPCODE_INC_ABS):
             yield from self.executeINC_ABS()
-        elif (op == self.OPCODE_INC_ABSX):
+        elif (op == id.OPCODE_INC_ABSX):
             yield from self.executeINC_ABSX()
-        elif (op == self.OPCODE_INC_ZP):
+        elif (op == id.OPCODE_INC_ZP):
             yield from self.executeINC_ZP()
-        elif (op == self.OPCODE_INC_ZPX):
+        elif (op == id.OPCODE_INC_ZPX):
             yield from self.executeINC_ZPX()
-        elif (op == self.OPCODE_INX):
+        elif (op == id.OPCODE_INX):
             yield from self.executeINX()
-        elif (op == self.OPCODE_INY):
+        elif (op == id.OPCODE_INY):
             yield from self.executeINY()        
-        elif (op == self.OPCODE_JMP_ABS):
+        elif (op == id.OPCODE_JMP_ABS):
             yield from self.executeJMP_ABS()
-        elif (op == self.OPCODE_JMP_IND):
+        elif (op == id.OPCODE_JMP_IND):
             yield from self.executeJMP_IND()
-        elif (op == self.OPCODE_JSR_ABS):
+        elif (op == id.OPCODE_JSR_ABS):
             yield from self.executeJSR_ABS()    
-        elif (op == self.OPCODE_LDA_ABS):
+        elif (op == id.OPCODE_LDA_ABS):
             yield from self.executeLDA_ABS()
-        elif (op == self.OPCODE_LDA_ABSX):
+        elif (op == id.OPCODE_LDA_ABSX):
             yield from self.executeLDA_ABSX()
-        elif (op == self.OPCODE_LDA_ABSY):
+        elif (op == id.OPCODE_LDA_ABSY):
             yield from self.executeLDA_ABSY()
-        elif (op == self.OPCODE_LDA_IMM):
+        elif (op == id.OPCODE_LDA_IMM):
             yield from self.executeLDA_IMM()
-        elif (op == self.OPCODE_LDA_INDX):
+        elif (op == id.OPCODE_LDA_INDX):
             yield from self.executeLDA_INDX()
-        elif (op == self.OPCODE_LDA_INDY):
+        elif (op == id.OPCODE_LDA_INDY):
             yield from self.executeLDA_INDY()
-        elif (op == self.OPCODE_LDX_ABS):
+        elif (op == id.OPCODE_LDX_ABS):
             yield from self.executeLDX_ABS()
-        elif (op == self.OPCODE_LDX_ABSY):
+        elif (op == id.OPCODE_LDX_ABSY):
             yield from self.executeLDX_ABSY()
-        elif (op == self.OPCODE_LDX_IMM):
+        elif (op == id.OPCODE_LDX_IMM):
             yield from self.executeLDX_IMM()
-        elif (op == self.OPCODE_LDX_ZPY):
+        elif (op == id.OPCODE_LDX_ZPY):
             yield from self.executeLDX_ZPY()
-        elif (op == self.OPCODE_LDA_ZP):
+        elif (op == id.OPCODE_LDA_ZP):
             yield from self.executeLDA_ZP()
-        elif (op == self.OPCODE_LDA_ZPX):
+        elif (op == id.OPCODE_LDA_ZPX):
             yield from self.executeLDA_ZPX()            
-        elif (op == self.OPCODE_LDX_ZP):
+        elif (op == id.OPCODE_LDX_ZP):
             yield from self.executeLDX_ZP()
-        elif (op == self.OPCODE_LDY_ABS):
+        elif (op == id.OPCODE_LDY_ABS):
             yield from self.executeLDY_ABS()
-        elif (op == self.OPCODE_LDY_ABSX):
+        elif (op == id.OPCODE_LDY_ABSX):
             yield from self.executeLDY_ABSX()
-        elif (op == self.OPCODE_LDY_IMM):
+        elif (op == id.OPCODE_LDY_IMM):
             yield from self.executeLDY_IMM()
-        elif (op == self.OPCODE_LDY_ZP):
+        elif (op == id.OPCODE_LDY_ZP):
             yield from self.executeLDY_ZP()
-        elif (op == self.OPCODE_LDY_ZPX):
+        elif (op == id.OPCODE_LDY_ZPX):
             yield from self.executeLDY_ZPX()
-        elif (op == self.OPCODE_LSR_ABS):
+        elif (op == id.OPCODE_LSR_ABS):
             yield from self.executeLSR_ABS()
-        elif (op == self.OPCODE_LSR_ABSX):
+        elif (op == id.OPCODE_LSR_ABSX):
             yield from self.executeLSR_ABSX()
-        elif (op == self.OPCODE_LSR_ACC):
+        elif (op == id.OPCODE_LSR_ACC):
             yield from self.executeLSR_ACC()
-        elif (op == self.OPCODE_LSR_ZP):
+        elif (op == id.OPCODE_LSR_ZP):
             yield from self.executeLSR_ZP()
-        elif (op == self.OPCODE_LSR_ZPX):
+        elif (op == id.OPCODE_LSR_ZPX):
             yield from self.executeLSR_ZPX()
-        elif (op == self.OPCODE_NOP):
+        elif (op == id.OPCODE_NOP):
             yield from self.executeNOP()
-        elif (op == self.OPCODE_ORA_ABS):
+        elif (op == id.OPCODE_ORA_ABS):
             yield from self.executeORA_ABS()
-        elif (op == self.OPCODE_ORA_ABSX):
+        elif (op == id.OPCODE_ORA_ABSX):
             yield from self.executeORA_ABSX()
-        elif (op == self.OPCODE_ORA_ABSY):
+        elif (op == id.OPCODE_ORA_ABSY):
             yield from self.executeORA_ABSY()
-        elif (op == self.OPCODE_ORA_IMM):
+        elif (op == id.OPCODE_ORA_IMM):
             yield from self.executeORA_IMM()
-        elif (op == self.OPCODE_ORA_INDX):
+        elif (op == id.OPCODE_ORA_INDX):
             yield from self.executeORA_INDX()
-        elif (op == self.OPCODE_ORA_INDY):
+        elif (op == id.OPCODE_ORA_INDY):
             yield from self.executeORA_INDY()
-        elif (op == self.OPCODE_ORA_ZP):
+        elif (op == id.OPCODE_ORA_ZP):
             yield from self.executeORA_ZP()
-        elif (op == self.OPCODE_ORA_ZPX):
+        elif (op == id.OPCODE_ORA_ZPX):
             yield from self.executeORA_ZPX()
-        elif (op == self.OPCODE_PHA):
+        elif (op == id.OPCODE_PHA):
             yield from self.executePHA()
-        elif (op == self.OPCODE_PHP):
+        elif (op == id.OPCODE_PHP):
             yield from self.executePHP()
-        elif (op == self.OPCODE_PLA):
+        elif (op == id.OPCODE_PLA):
             yield from self.executePLA()
-        elif (op == self.OPCODE_PLP):
+        elif (op == id.OPCODE_PLP):
             yield from self.executePLP()
-        elif (op == self.OPCODE_ROL_ABS):
+        elif (op == id.OPCODE_ROL_ABS):
             yield from self.executeROL_ABS()
-        elif (op == self.OPCODE_ROL_ABSX):
+        elif (op == id.OPCODE_ROL_ABSX):
             yield from self.executeROL_ABSX()
-        elif (op == self.OPCODE_ROL_ACC):
+        elif (op == id.OPCODE_ROL_ACC):
             yield from self.executeROL_ACC()
-        elif (op == self.OPCODE_ROL_ZP):
+        elif (op == id.OPCODE_ROL_ZP):
             yield from self.executeROL_ZP()
-        elif (op == self.OPCODE_ROL_ZPX):
+        elif (op == id.OPCODE_ROL_ZPX):
             yield from self.executeROL_ZPX()
-        elif (op == self.OPCODE_ROR_ABS):
+        elif (op == id.OPCODE_ROR_ABS):
             yield from self.executeROR_ABS()
-        elif (op == self.OPCODE_ROR_ABSX):
+        elif (op == id.OPCODE_ROR_ABSX):
             yield from self.executeROR_ABSX()
-        elif (op == self.OPCODE_ROR_ACC):
+        elif (op == id.OPCODE_ROR_ACC):
             yield from self.executeROR_ACC()
-        elif (op == self.OPCODE_ROR_ZP):
+        elif (op == id.OPCODE_ROR_ZP):
             yield from self.executeROR_ZP()             
-        elif (op == self.OPCODE_ROR_ZPX):
+        elif (op == id.OPCODE_ROR_ZPX):
             yield from self.executeROR_ZPX() 
-        elif (op == self.OPCODE_RTI):
+        elif (op == id.OPCODE_RTI):
             yield from self.executeRTI()            
-        elif (op == self.OPCODE_RTS):
+        elif (op == id.OPCODE_RTS):
             yield from self.executeRTS()
-        elif (op == self.OPCODE_SBC_ABS):
+        elif (op == id.OPCODE_SBC_ABS):
             yield from self.executeSBC_ABS()
-        elif (op == self.OPCODE_SBC_ABSX):
+        elif (op == id.OPCODE_SBC_ABSX):
             yield from self.executeSBC_ABSX()
-        elif (op == self.OPCODE_SBC_ABSY):
+        elif (op == id.OPCODE_SBC_ABSY):
             yield from self.executeSBC_ABSY()
-        elif (op == self.OPCODE_SBC_IMM):
+        elif (op == id.OPCODE_SBC_IMM):
             yield from self.executeSBC_IMM()
-        elif (op == self.OPCODE_SBC_INDX):
+        elif (op == id.OPCODE_SBC_INDX):
             yield from self.executeSBC_INDX()
-        elif (op == self.OPCODE_SBC_INDY):
+        elif (op == id.OPCODE_SBC_INDY):
             yield from self.executeSBC_INDY()    
-        elif (op == self.OPCODE_SBC_ZP):
+        elif (op == id.OPCODE_SBC_ZP):
             yield from self.executeSBC_ZP()
-        elif (op == self.OPCODE_SBC_ZPX):
+        elif (op == id.OPCODE_SBC_ZPX):
             yield from self.executeSBC_ZPX()
-        elif (op == self.OPCODE_SEC):
+        elif (op == id.OPCODE_SEC):
             yield from self.executeSEC()
-        elif (op == self.OPCODE_SED):
+        elif (op == id.OPCODE_SED):
             yield from self.executeSED()
-        elif (op == self.OPCODE_SEI):
+        elif (op == id.OPCODE_SEI):
             yield from self.executeSEI()
-        elif (op == self.OPCODE_STA_ABS):
+        elif (op == id.OPCODE_STA_ABS):
             yield from self.executeSTA_ABS()
-        elif (op == self.OPCODE_STA_ABSX):
+        elif (op == id.OPCODE_STA_ABSX):
             yield from self.executeSTA_ABSX()
-        elif (op == self.OPCODE_STA_ABSY):
+        elif (op == id.OPCODE_STA_ABSY):
             yield from self.executeSTA_ABSY()
-        elif (op == self.OPCODE_STA_INDX):
+        elif (op == id.OPCODE_STA_INDX):
             yield from self.executeSTA_INDX()
-        elif (op == self.OPCODE_STA_INDY):
+        elif (op == id.OPCODE_STA_INDY):
             yield from self.executeSTA_INDY()
-        elif (op == self.OPCODE_STA_ZP):
+        elif (op == id.OPCODE_STA_ZP):
             yield from self.executeSTA_ZP() 
-        elif (op == self.OPCODE_STA_ZPX):
+        elif (op == id.OPCODE_STA_ZPX):
             yield from self.executeSTA_ZPX() 
-        elif (op == self.OPCODE_STX_ABS):
+        elif (op == id.OPCODE_STX_ABS):
             yield from self.executeSTX_ABS()
-        elif (op == self.OPCODE_STX_ZP):
+        elif (op == id.OPCODE_STX_ZP):
             yield from self.executeSTX_ZP()
-        elif (op == self.OPCODE_STX_ZPY):
+        elif (op == id.OPCODE_STX_ZPY):
             yield from self.executeSTX_ZPY()
-        elif (op == self.OPCODE_STY_ABS):
+        elif (op == id.OPCODE_STY_ABS):
             yield from self.executeSTY_ABS()
-        elif (op == self.OPCODE_STY_ZP):
+        elif (op == id.OPCODE_STY_ZP):
             yield from self.executeSTY_ZP()
-        elif (op == self.OPCODE_STY_ZPX):
+        elif (op == id.OPCODE_STY_ZPX):
             yield from self.executeSTY_ZPX()    
-        elif (op == self.OPCODE_TAX):
+        elif (op == id.OPCODE_TAX):
             yield from self.executeTAX()
-        elif (op == self.OPCODE_TAY):
+        elif (op == id.OPCODE_TAY):
             yield from self.executeTAY()
-        elif (op == self.OPCODE_TSX):
+        elif (op == id.OPCODE_TSX):
             yield from self.executeTSX()
-        elif (op == self.OPCODE_TXA):
+        elif (op == id.OPCODE_TXA):
             yield from self.executeTXA()
-        elif (op == self.OPCODE_TXS):
+        elif (op == id.OPCODE_TXS):
             yield from self.executeTXS()
-        elif (op == self.OPCODE_TYA):
+        elif (op == id.OPCODE_TYA):
             yield from self.executeTYA()
         else:
             raise Exception(f'op {op:02X} not handled')
