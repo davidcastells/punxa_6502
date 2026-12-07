@@ -56,6 +56,13 @@ class SingleCycle6502(py4hw.Logic):
             yield from self.fetchResetAddress()
         
         while (True):
+            if (self.reset.get()):
+                while (self.reset.get()):
+                    pass # wait until no reset
+                    
+                if (self.reset_address == 0):
+                    yield from self.fetchResetAddress()
+                
             pc = self.pc
             yield from self.fetch()            
             self.decode()
@@ -329,6 +336,12 @@ class SingleCycle6502(py4hw.Logic):
                 print(f'BNE {w:3} \t--> (Z={self.Z}) pc={self.pc:04X}' )
             else:
                 print(f'BNE {w:3} \t--> (Z={self.Z})' )
+        elif (op == 'BPL'):
+            if (self.N == 0):
+                self.pc += w
+                print(f'BPL {w:3} \t--> (N={self.N}) pc={self.pc:04X}' )
+            else:
+                print(f'BPL {w:3} \t--> (N={self.N})' )
         elif (op == 'BVC'):
             if (self.V == 0):
                 self.pc += w
