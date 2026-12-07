@@ -28,7 +28,8 @@ class Uart6551(py4hw.Logic):
         
         if (self.mem.read.get()):
             # print('UART READ')
-            pass
+            # only respond to TDR ready
+            self.mem.read_data.prepare(1 << 4)
         
         if (self.mem.write.get()):
             add = self.mem.address.get()
@@ -39,6 +40,9 @@ class Uart6551(py4hw.Logic):
             else:
                 print(f'\nUART WRITE add {add:04X} = {wdata:02X}'  )
     
+    def getConsole(self):
+        return self.console
+        
 #     Receive Data Register (RDR) / Transmit Data Register (TDR)
 
 # Address: Often the base address of the 6551's memory block (e.g., $F000 or $C300, depending on the system's memory map).
