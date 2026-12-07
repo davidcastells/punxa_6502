@@ -60,6 +60,14 @@ def readSymbols(filename):
     return symbols
 
 
+def readSymbolsDir(filename):
+    symbol_list = readSymbols(filename)
+    ret = {}
+    for name, addr in symbol_list:
+        ret[name] = addr
+        
+    return ret
+
 class ParseHexFile:
     def __init__(self, filename):
         self.n = 0
