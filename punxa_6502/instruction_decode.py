@@ -14,6 +14,208 @@ ADDRESSING_ACCUMULATOR = 'A'
 ADDRESSING_RELATIVE = 'R'
 ADDRESSING_NONE = '-'
 
+OPCODE_BRK =        0x00
+OPCODE_ORA_INDX =   0x01
+OPCODE_ORA_ZP =     0x05
+OPCODE_ASL_ZP =     0x06
+OPCODE_PHP =        0x08
+OPCODE_ORA_IMM =    0x09
+OPCODE_ASL_ACC =    0x0A
+OPCODE_ORA_ABS =    0x0D
+OPCODE_ASL_ABS =    0x0E
+OPCODE_BPL_REL =    0x10
+OPCODE_ORA_INDY =   0x11
+OPCODE_ORA_ZPX =    0x15
+OPCODE_ASL_ZPX =    0x16
+OPCODE_CLC =        0x18
+OPCODE_ORA_ABSY =   0x19
+OPCODE_ORA_ABSX =   0x1D
+OPCODE_ASL_ABSX =   0x1E
+OPCODE_JSR_ABS =    0x20
+OPCODE_AND_INDX =   0x21
+OPCODE_BIT_ZP =     0x24
+OPCODE_AND_ZP =     0x25
+OPCODE_ROL_ZP =     0x26
+OPCODE_PLP =        0x28
+OPCODE_AND_IMM =    0x29
+OPCODE_ROL_ACC =    0x2A
+OPCODE_BIT_ABS =    0x2C
+OPCODE_AND_ABS =    0x2D
+OPCODE_ROL_ABS =    0x2E
+OPCODE_BMI_REL =    0x30
+OPCODE_AND_INDY =   0x31
+OPCODE_AND_ZPX =    0x35
+OPCODE_ROL_ZPX =    0x36
+OPCODE_SEC =        0x38
+OPCODE_AND_ABSY =   0x39
+OPCODE_AND_ABSX =   0x3D
+OPCODE_ROL_ABSX =   0x3E
+OPCODE_RTI =        0x40
+OPCODE_EOR_INDX =   0x41
+# # 0x42, 0x43, 0x44 are illegal/undocumented
+OPCODE_EOR_ZP =     0x45
+OPCODE_LSR_ZP =     0x46
+# # 0x47 is illegal/undocumented
+OPCODE_PHA =        0x48
+
+OPCODE_EOR_IMM =    0x49
+OPCODE_LSR_ACC =    0x4A
+# # 0x4B is illegal/undocumented
+OPCODE_JMP_ABS =    0x4C
+OPCODE_EOR_ABS =    0x4D
+OPCODE_LSR_ABS =    0x4E
+# # 0x4F is illegal/undocumented
+
+# # Row 0x50-0x5F
+OPCODE_BVC_REL =    0x50
+OPCODE_EOR_INDY =   0x51
+# # 0x52, 0x53, 0x54 are illegal/undocumented
+OPCODE_EOR_ZPX =    0x55
+OPCODE_LSR_ZPX =    0x56
+# # 0x57 is illegal/undocumented
+OPCODE_CLI =        0x58
+OPCODE_EOR_ABSY =   0x59
+# # 0x5A, 0x5B, 0x5C are illegal/undocumented
+OPCODE_EOR_ABSX =   0x5D
+OPCODE_LSR_ABSX =   0x5E
+# # 0x5F is illegal/undocumented
+
+# # Row 0x60-0x6F
+OPCODE_RTS =        0x60
+OPCODE_ADC_INDX =   0x61
+# # 0x62, 0x63, 0x64 are illegal/undocumented
+OPCODE_ADC_ZP =     0x65
+OPCODE_ROR_ZP =     0x66
+# # 0x67 is illegal/undocumented
+OPCODE_PLA =        0x68
+OPCODE_ADC_IMM =    0x69
+OPCODE_ROR_ACC =    0x6A
+OPCODE_JMP_IND =    0x6C
+OPCODE_ADC_ABS =    0x6D
+OPCODE_ROR_ABS =    0x6E
+# # 0x6F is illegal/undocumented
+
+# # Row 0x70-0x7F
+OPCODE_BVS_REL =    0x70
+OPCODE_ADC_INDY =   0x71
+# # 0x72, 0x73, 0x74 are illegal/undocumented
+OPCODE_ADC_ZPX =    0x75
+OPCODE_ROR_ZPX =    0x76
+# # 0x77 is illegal/undocumented
+OPCODE_SEI =        0x78
+OPCODE_ADC_ABSY =   0x79
+# # 0x7A, 0x7B, 0x7C are illegal/undocumented
+OPCODE_ADC_ABSX =   0x7D
+OPCODE_ROR_ABSX =   0x7E
+# # 0x7F is illegal/undocumented
+
+# # Row 0x80-0x8F
+# # 0x80 is illegal/undocumented
+OPCODE_STA_INDX =   0x81
+# # 0x82, 0x83 are illegal/undocumented
+OPCODE_STY_ZP =     0x84
+OPCODE_STA_ZP =     0x85
+OPCODE_STX_ZP =     0x86
+OPCODE_DEY =        0x88
+OPCODE_TXA =        0x8A
+OPCODE_STY_ABS =    0x8C
+OPCODE_STA_ABS =    0x8D
+OPCODE_STX_ABS =    0x8E
+OPCODE_BCC_REL =    0x90
+OPCODE_STA_INDY =   0x91
+OPCODE_STY_ZPX =    0x94
+OPCODE_STA_ZPX =    0x95
+OPCODE_STX_ZPY =    0x96
+OPCODE_TYA =        0x98
+OPCODE_STA_ABSY =   0x99
+OPCODE_TXS =        0x9A
+OPCODE_STA_ABSX =   0x9D
+OPCODE_LDY_IMM =    0xA0
+OPCODE_LDA_INDX =   0xA1
+OPCODE_LDX_IMM =    0xA2
+OPCODE_LDY_ZP =     0xA4
+OPCODE_LDA_ZP =     0xA5
+OPCODE_LDX_ZP =     0xA6
+OPCODE_TAY =        0xA8
+OPCODE_LDA_IMM =    0xA9
+OPCODE_TAX =        0xAA
+OPCODE_LDY_ABS =    0xAC
+OPCODE_LDA_ABS =    0xAD
+OPCODE_LDX_ABS =    0xAE
+OPCODE_BCS_REL =    0xB0
+OPCODE_LDA_INDY =   0xB1
+# # 0xB2, 0xB3, B4 (illegal/undocumented) (LDY ZP,X was 0xB4 - this is for 65C02)
+OPCODE_LDY_ZPX =    0xB4 # This is a 65C02 legal opcode, but was illegal on NMOS. 
+OPCODE_LDA_ZPX =    0xB5
+OPCODE_LDX_ZPY =    0xB6
+
+# # 0xB7 is illegal/undocumented
+OPCODE_CLV =        0xB8
+OPCODE_LDA_ABSY =   0xB9
+OPCODE_TSX =        0xBA
+# # 0xBB is illegal/undocumented
+OPCODE_LDY_ABSX =   0xBC
+OPCODE_LDA_ABSX =   0xBD
+OPCODE_LDX_ABSY =   0xBE
+# # 0xBF is illegal/undocumented
+
+# # Row 0xC0-0xCF
+OPCODE_CPY_IMM =    0xC0
+OPCODE_CMP_INDX =   0xC1
+# # 0xC2, 0xC3 are illegal/undocumented
+OPCODE_CPY_ZP =     0xC4
+OPCODE_CMP_ZP =     0xC5
+OPCODE_DEC_ZP =     0xC6
+# # 0xC7 is illegal/undocumented
+OPCODE_INY =        0xC8
+OPCODE_CMP_IMM =    0xC9
+OPCODE_DEX =        0xCA
+# # 0xCB is illegal/undocumented
+OPCODE_CPY_ABS =    0xCC
+OPCODE_CMP_ABS =    0xCD
+OPCODE_DEC_ABS =    0xCE
+# # 0xCF is illegal/undocumented
+
+OPCODE_BNE_REL =    0xD0
+OPCODE_CMP_INDY =   0xD1
+# # 0xD2, 0xD3, 0xD4 are illegal/undocumented
+# _OPCODE_MAP[0xD5] = ('CMP', ADDRESSING_ZEROPAGEX)
+OPCODE_CMP_ZPX =    0xD5
+OPCODE_DEC_ZPX =    0xD6
+# # 0xD7 is illegal/undocumented
+OPCODE_CLD =        0xD8
+OPCODE_CMP_ABSY =   0xD9
+# # 0xDA, 0xDB, 0xDC are illegal/undocumented
+OPCODE_CMP_ABSX =   0xDD
+OPCODE_DEC_ABSX =   0xDE
+# # 0xDF is illegal/undocumented
+
+# # Row 0xE0-0xEF
+OPCODE_CPX_IMM =    0xE0
+OPCODE_SBC_INDX =   0xE1
+# # 0xE2, 0xE3 are illegal/undocumented
+OPCODE_CPX_ZP =     0xE4
+OPCODE_SBC_ZP =     0xE5
+OPCODE_INC_ZP =     0xE6
+# # 0xE7 is illegal/undocumented
+OPCODE_INX =        0xE8
+OPCODE_SBC_IMM =    0xE9
+OPCODE_NOP =        0xEA
+OPCODE_CPX_ABS =    0xEC
+OPCODE_SBC_ABS =    0xED
+OPCODE_INC_ABS =    0xEE
+OPCODE_BEQ_REL =    0xF0
+OPCODE_SBC_INDY =   0xF1
+# # 0xF2, 0xF3, 0xF4 are illegal/undocumented
+OPCODE_SBC_ZPX =    0xF5
+OPCODE_INC_ZPX =    0xF6
+# # 0xF7 is illegal/undocumented
+OPCODE_SED =        0xF8
+OPCODE_SBC_ABSY =   0xF9
+# # 0xFA, 0xFB, 0xFC are illegal/undocumented
+OPCODE_SBC_ABSX =   0xFD
+OPCODE_INC_ABSX =   0xFE
+
 # The lookup table for all 256 opcodes.
 # Each entry is a tuple: (mnemonic, addressing_mode)
 # 'None' or ('ILL', ADDRESSING_NONE) for illegal opcodes.
