@@ -369,7 +369,7 @@ ror_passed_12:
         bcs bad
     .endif
     .if negative
-        bmi n_ok ; no BPL: SingleCycle6502 does not implement it
+        bmi n_ok ; N=1 expected; this check does not depend on BPL
         jmp fail
 n_ok:
     .else

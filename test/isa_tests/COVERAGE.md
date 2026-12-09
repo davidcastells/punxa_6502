@@ -1,6 +1,6 @@
 # ISA test coverage
 
-Updated 2026-11-24. This covers the SingleCycle, Hybrid and Microcoded models.
+Updated 2026-12-09. This covers the SingleCycle, Hybrid, Microcoded and Behavioral models.
 For how to run the tests, see [README.md](README.md).
 
 ## Summary
@@ -8,14 +8,15 @@ For how to run the tests, see [README.md](README.md).
 | | |
 | --- | --- |
 | Instructions in the decoder ([instruction_decode.py](../../punxa_6502/instruction_decode.py)) | 56 mnemonics, 151 opcode/mode pairs |
-| Instructions with a test file | **53 mnemonics, 148 pairs** |
-| Test cases | 486 |
-| SingleCycle full suite | **53/53 PASS** |
-| Hybrid full suite | **50/53 PASS** (ASL, LSR and ROR fail, see [known issues](#known-issues)) |
-| Microcoded full suite | Not run ([validation limitations](#validation-limitations)) |
-| Instructions without a test | 3 mnemonics, 3 pairs ([list below](#instructions-without-a-test)) |
+| Instructions with a test file | **54 mnemonics, 149 pairs** |
+| Test cases | 494 |
+| SingleCycle full suite | **54/54 PASS** |
+| Hybrid full suite | **50/54 PASS** (ASL, LSR, ROL and ROR fail, see [known issues](#known-issues)) |
+| Behavioral full suite | **51/54 PASS** (ASL, LSR and ROR fail, see [known issues](#known-issues)) |
+| Microcoded full suite | **49/54 PASS** (ASL, LSR, ROL, ROR and PLP fail, see [known issues](#known-issues) and [validation limitations](#validation-limitations)) |
+| Instructions without a test | 2 mnemonics, 2 pairs ([list below](#instructions-without-a-test)) |
 
-Every addressing mode of each of the 53 tested instructions runs as the target
+Every addressing mode of each of the 54 tested instructions runs as the target
 instruction in its own file. This was confirmed on SingleCycle by recording the
 opcodes that actually executed during a full run.
 
@@ -71,7 +72,7 @@ Mode names: `#` immediate, `zp` zero page, `abs` absolute, `rel` relative,
 | Shift | LSR | [test_bitmap_LSR.asm](isa/test_bitmap_LSR.asm) | `A`, `zp`, `zp,X`, `abs`, `abs,X` | 18 | Result, C = old bit 0, N = 0, incoming C not shifted in; write-back, A kept, guards; `abs` and `abs,X`: stack slot and SP unchanged, operand at `$0100+SP` |
 | Shift | ROR | [test_bitmap_ROR.asm](isa/test_bitmap_ROR.asm) | `A`, `zp`, `zp,X`, `abs`, `abs,X` | 18 | Result, carry in and out, N/Z; write-back, A kept, guards; `abs` and `abs,X`: stack slot and SP unchanged, operand at `$0100+SP` |
 | Shift | ROL | [test_bitmap_ROL.asm](isa/test_bitmap_ROL.asm) | `A`, `zp`, `zp,X`, `abs`, `abs,X` | 16 | Result, carry in and out, N/Z, V unchanged; write-back, A kept; stack slot and SP unchanged |
-| Branch | BCC, BCS, BEQ, BMI, BNE, BVC, BVS | [BCC](isa/test_ctrflow_BCC.asm), [BCS](isa/test_ctrflow_BCS.asm), [BEQ](isa/test_ctrflow_BEQ.asm), [BMI](isa/test_ctrflow_BMI.asm), [BNE](isa/test_ctrflow_BNE.asm), [BVC](isa/test_ctrflow_BVC.asm), [BVS](isa/test_ctrflow_BVS.asm) | `rel` | 8, 8, 6, 8, 8, 8, 8 | Taken and not taken, forward and backward, page crossing, +127/-128, flags unchanged |
+| Branch | BCC, BCS, BEQ, BMI, BNE, BPL, BVC, BVS | [BCC](isa/test_ctrflow_BCC.asm), [BCS](isa/test_ctrflow_BCS.asm), [BEQ](isa/test_ctrflow_BEQ.asm), [BMI](isa/test_ctrflow_BMI.asm), [BNE](isa/test_ctrflow_BNE.asm), [BPL](isa/test_ctrflow_BPL.asm), [BVC](isa/test_ctrflow_BVC.asm), [BVS](isa/test_ctrflow_BVS.asm) | `rel` | 8, 8, 6, 8, 8, 8, 8, 8 | Taken and not taken, forward and backward, page crossing, +127/-128, flags unchanged |
 | Jump | JMP | [test_ctrflow_JMP.asm](isa/test_ctrflow_JMP.asm) | `abs`, `(abs)` | 7 | Target address; `($xxFF)` reads its high byte from `$xx00` (NMOS behaviour) |
 | Jump | JSR, RTS | [JSR](isa/test_ctrflow_JSR.asm), [RTS](isa/test_ctrflow_RTS.asm) | `abs`, `imp` | 3, 4 | Return address on the stack, SP, nesting, flags |
 | Flags | CLC, SEC | [CLC](isa/test_mcu_CLC.asm), [SEC](isa/test_mcu_SEC.asm) | `imp` | 3, 3 | Target flag, other flags and A preserved |
@@ -82,11 +83,10 @@ Mode names: `#` immediate, `zp` zero page, `abs` absolute, `rel` relative,
 
 ## Instructions without a test
 
-These 3 instructions are in the decoder but have no test file.
+These 2 instructions are in the decoder but have no test file.
 
-| Instruction | Modes | SingleCycle | Hybrid and Microcoded |
+| Instruction | Modes | SingleCycle | Hybrid, Microcoded and Behavioral |
 | --- | --- | --- | --- |
-| BPL | `rel` | Not implemented | Implemented, untested |
 | BRK, RTI | `imp` | Not implemented | Implemented, untested |
 
 The Hybrid and Microcoded models share one control unit
@@ -107,30 +107,27 @@ These behaviours are not tested by any file:
 
 ## Known issues
 
-These are problems in how instructions behave. Only the Hybrid issue makes tests fail.
+These are problems in how instructions behave. The Hybrid and Microcoded issues and the missing Behavioral modes make tests fail.
 
 | Area | Issue | Location |
 | --- | --- | --- |
 | SingleCycle | `abs,X` and `abs,Y` do not wrap at 16 bits, so `$FFFF,X` gives an address above 64 KiB. | [singlecycle_processor.py](../../punxa_6502/algorithmic/singlecycle_processor.py), lines 179 and 186 |
 | SingleCycle | Taken branches do not wrap the PC at `$FFFF`. | same file, lines 296-343 |
-| Hybrid and Microcoded | ASL, LSR and ROR in `abs` and `abs,X` save A at `$0100+SP` (`pushA`/`popA`), so they overwrite the free stack slot. If the operand is at `$0100+SP`, the push overwrites it before it is read, so the instruction works on A's value instead: the stored result and A are wrong, and the flags can be wrong too. The ASL, LSR and ROR tests detect it and fail on Hybrid. The Microcoded model is generated from the same control unit but is not run (see [validation limitations](#validation-limitations)). Earlier versions of these tests missed it because the `PHP` flag capture wrote to the same stack slot afterwards. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `executeASL_ABS`, `executeLSR_ABS`, `executeROR_ABS` and their `abs,X` versions |
+| Hybrid and Microcoded | ASL, LSR and ROR in `abs` and `abs,X` save A at `$0100+SP` (`pushA`/`popA`), so they overwrite the free stack slot. If the operand is at `$0100+SP`, the push overwrites it before it is read, so the instruction works on A's value instead: the stored result and A are wrong, and the flags can be wrong too. The ASL, LSR and ROR tests detect it and fail on Hybrid. On Microcoded, ASL fails in the same case (10); LSR and ROR reach the runner's step limit first (see [validation limitations](#validation-limitations)). Earlier versions of these tests missed it because the `PHP` flag capture wrote to the same stack slot afterwards. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `executeASL_ABS`, `executeLSR_ABS`, `executeROR_ABS` and their `abs,X` versions |
+| Hybrid and Microcoded | ROL in `abs` and `abs,X` does not write its result. Since commit `0d861db`, `fetchMAR_A` leaves `mem_read=1` until the next instruction fetch, and the memory ignores a write while `mem_read=1`. The ROL test fails in case 11 (`abs`) on Hybrid. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `fetchMAR_A` |
+| Microcoded | PLP fails in case 1. Hybrid passes the same test with the same control unit, so the problem is in the microcoded model. The cause has not been analysed. | Not analysed |
+| Behavioral | ASL, LSR and ROR in `abs` and `abs,X` are not implemented yet. The control unit stops in `S_HALT` and the runner reports `CPU did not retire an instruction`. They are pending until the Hybrid ASL, LSR and ROR issue above is resolved, because the Behavioral control unit follows the algorithmic control unit cycle by cycle. | [control_unit.py](../../punxa_6502/behavioral/control_unit.py) |
 
 ## Validation limitations
 
 These limit what the tests can check. They are not instruction results.
 
-- **Microcoded model.** The ISA suite does not run on it, so its instructions
-  are not validated by execution:
-  - The microcoded control unit has no `getRetiredInstructions()`, which the
-    runners use to step one instruction at a time.
-  - With py4hw `29e7969`, the microcode subroutine stack also overflows
-    (`push, full`) on the first instruction.
-  - Building the model needs py4hw `13d7cdb` or later, which still reports
-    version 2026.9.
-
-  The microcode ROM is generated from the same control unit as the Hybrid
-  model, and it builds without errors (1671 of 2048 lines). The Hybrid results
-  above therefore cover the control-unit logic, but not the microcode sequencer.
+- **Microcoded model.** The ISA suite runs on it, but its runner
+  (`tb_ISA_tests_Multicycle.py`) stops a test after 1000 instructions
+  (`step_limit`); the other runners allow 10000. LSR, ROL and ROR reach this
+  limit (`Step count > limit`), so the suite does not show whether they work on
+  this model. The microcode ROM is generated from the same control unit as the
+  Hybrid model.
 - **Test tooling.** `test_runner_assembly.py` and `test_testbench.py` (79 failures) and `test_multicycle_testbench.py` (7 failures) call runner functions such as `execute_test` that were removed from the runners in commit `4b310c9`. `test_assembly.py` passes. The `.asm` suites are not affected.
 
 Limitations of the multi-cycle implementation are listed in
@@ -141,7 +138,8 @@ file was written before the control unit moved to `algorithmic/control_unit.py`.
 
 The suite was built in stages (Phase A and Batches 1-6, then the instructions
 added on 2026-11-10 and 2026-11-11, BCS, BMI, BIT, ROL, PLP and NOP added
-on 2026-11-19, and the ASL, LSR and ROR stack cases added on 2026-11-24). The batch notes are kept in
+on 2026-11-19, the ASL, LSR and ROR stack cases added on 2026-11-24, and BPL
+added on 2026-12-09). The batch notes are kept in
 [BATCH6_SUMMARY.md](BATCH6_SUMMARY.md) and [LDA_REVIEW.md](LDA_REVIEW.md).
 The pass/fail numbers in those notes are historical. Many failures recorded
 there were fixed later, and the current results above replace them. Earlier
