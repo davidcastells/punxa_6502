@@ -228,16 +228,6 @@ ALU_OP_CMP          = ALU.OP_CMP
 
 
 
-# Control outputs driven every cycle (keys of the control dictionary filled by
-# DataPathStructural plus mem_read/mem_write). Not used by the FSM itself.
-CONTROL_SIGNALS = (
-    'mem_read', 'mem_write', 'sel_memory', 'sel_databus', 'alu_op',
-    'alu_sel_PC_lo', 'alu_sel_PC_hi', 'alu_sel_MAR_lo', 'alu_sel_MAR_hi',
-    'alu_sel_A', 'alu_sel_X', 'alu_sel_Y', 'alu_sel_SP', 'alu_sel_MBR', 'alu_sel_P',
-    'e_A', 'e_X', 'e_Y', 'e_SP', 'e_PC_lo', 'e_PC_hi', 'e_MAR_lo', 'e_MAR_hi',
-    'e_IR', 'e_MBR', 'e_N', 'e_V', 'e_B', 'e_D', 'e_I', 'e_Z', 'e_C',
-    'sel_C', 'sel_V', 'sel_flags', 'd_B', 'd_C', 'd_D', 'd_I', 'd_V',
-)
 
 
 class ControlUnit6502Behavioral(py4hw.Logic):
@@ -386,10 +376,15 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.OPCODE_ADC_INDX =  id.OPCODE_ADC_INDX
         self.OPCODE_ADC_INDY =  id.OPCODE_ADC_INDY
         self.OPCODE_CLC =       id.OPCODE_CLC
-        
+        self.OPCODE_CMP_ABSX =  id.OPCODE_CMP_ABSX
+        self.OPCODE_CMP_ABSY =  id.OPCODE_CMP_ABSY
+        self.OPCODE_CMP_INDX =  id.OPCODE_CMP_INDX
+        self.OPCODE_CMP_INDY =  id.OPCODE_CMP_INDY
         self.OPCODE_JSR_ABS =   id.OPCODE_JSR_ABS
+        self.OPCODE_LDA_INDY =  id.OPCODE_LDA_INDY
         self.OPCODE_NOP =       id.OPCODE_NOP
-        
+        self.OPCODE_STA_INDY =  id.OPCODE_STA_INDY
+
         self.OPCODE_RTS =       id.OPCODE_RTS
         
         self.OPCODE_SEC =       id.OPCODE_SEC
@@ -495,12 +490,13 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
         # ---------------- predecode: operation and addressing mode ----------
         is_lda = (ir == self.OPCODE_LDA_IMM or ir == self.OPCODE_LDA_ABS or ir == self.OPCODE_LDA_ZP
-                or ir == self.OPCODE_LDA_ZPX)
+                or ir == self.OPCODE_LDA_ZPX or ir == self.OPCODE_LDA_INDY)
         is_ldx = (ir == self.OPCODE_LDX_IMM or ir == self.OPCODE_LDX_ZP or ir == self.OPCODE_LDX_ZPY
                 or ir == self.OPCODE_LDX_ABS)
         is_ldy = (ir == self.OPCODE_LDY_IMM or ir == self.OPCODE_LDY_ZP or ir == self.OPCODE_LDY_ZPX
                 or ir == self.OPCODE_LDY_ABS)
-        is_sta = (ir == self.OPCODE_STA_ZP or ir == self.OPCODE_STA_ABS or ir == self.OPCODE_STA_ZPX)
+        is_sta = (ir == self.OPCODE_STA_ZP or ir == self.OPCODE_STA_ABS 
+                  or ir == self.OPCODE_STA_ZPX or ir == self.OPCODE_STA_INDY)
         is_stx = (ir == self.OPCODE_STX_ZP or ir == self.OPCODE_STX_ABS or ir == self.OPCODE_STX_ZPY)
         is_sty = (ir == self.OPCODE_STY_ZP or ir == self.OPCODE_STY_ABS or ir == self.OPCODE_STY_ZPX)
         
@@ -518,7 +514,10 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         is_eor = (ir == self.OPCODE_EOR_IMM or ir == self.OPCODE_EOR_ZP or ir == self.OPCODE_EOR_ZPX
                 or ir == self.OPCODE_EOR_ABS)
         is_cmp = (ir == self.OPCODE_CMP_IMM or ir == self.OPCODE_CMP_ZP or ir == self.OPCODE_CMP_ZPX
-                or ir == self.OPCODE_CMP_ABS)
+                  or ir == self.OPCODE_CMP_ABS or ir == self.OPCODE_CMP_ABSX
+                  or ir == self.OPCODE_CMP_ABSY or ir == self.OPCODE_CMP_INDX 
+                  or ir == self.OPCODE_CMP_INDY)
+        
         is_cpx = (ir == self.OPCODE_CPX_IMM or ir == self.OPCODE_CPX_ZP or ir == self.OPCODE_CPX_ABS)
         is_cpy = (ir == self.OPCODE_CPY_IMM or ir == self.OPCODE_CPY_ZP or ir == self.OPCODE_CPY_ABS)
         is_bit = (ir == self.OPCODE_BIT_ZP or ir == self.OPCODE_BIT_ABS)
@@ -548,12 +547,14 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 or ir == self.OPCODE_AND_ZPX or ir == self.OPCODE_ORA_ZPX or ir == self.OPCODE_EOR_ZPX
                 or ir == self.OPCODE_CMP_ZPX or ir == self.OPCODE_INC_ZPX or ir == self.OPCODE_DEC_ZPX)
         m_zpy = (ir == self.OPCODE_LDX_ZPY or ir == self.OPCODE_STX_ZPY)
-        m_indx = (ir == self.OPCODE_ADC_INDX)
-        m_indy = (ir == self.OPCODE_ADC_INDY)
+        m_indx = (ir == self.OPCODE_ADC_INDX or ir == self.OPCODE_CMP_INDX
+                  or ir == self.OPCODE_LDA_INDY or ir == self.OPCODE_STA_INDY)
+        m_indy = (ir == self.OPCODE_ADC_INDY or ir == self.OPCODE_CMP_INDY)
         m_zpage = (m_zp or m_zpx or m_zpy or m_indx or m_indy)
         
-        m_absx = (ir == self.OPCODE_ADC_ABSX)
-        m_absy = (ir == self.OPCODE_ADC_ABSY)
+        
+        m_absx = (ir == self.OPCODE_ADC_ABSX or ir == self.OPCODE_CMP_ABSX)
+        m_absy = (ir == self.OPCODE_ADC_ABSY or ir == self.OPCODE_CMP_ABSY)
         
         m_absidx = (m_absx or m_absy)
         m_abs = (ir == self.OPCODE_LDA_ABS or ir == self.OPCODE_STA_ABS or ir == self.OPCODE_STX_ABS
@@ -1123,9 +1124,10 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_mem_read = 1
                     self.state = self.S_ZPR2
                 case self.S_ZPR2:
-                    # sel_memory stays on ZP (fetchZP_* does not restore PC)
                     v_sel_databus = self.DATA_MEM
-                    if is_lda:
+                    if m_indx or m_indy:
+                        v_e_MBR = 1          # pointer low byte
+                    elif is_lda:
                         v_e_A = 1
                     elif is_ldx:
                         v_e_X = 1
@@ -1136,21 +1138,20 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_ZPR3
                 case self.S_ZPR3:
                     v_sel_databus = self.DATA_ALU
-                    if is_load:
+                    if m_indx or m_indy:
+                        self.state = self.S_IND0
+                    elif is_load:
                         self.state = self.S_NZ0
                     elif is_cpxy:
                         self.state = self.S_SAVEA0
                     elif is_rmw:
                         self.state = self.S_RMW0
-                    elif m_indx or m_indy:
-                        # pointer low byte is in MBR: read the high byte
-                        self.state = self.S_IND0
                     else:
                         self.state = self.S_ALU0
 
                 # ======== store A/X/Y/MBR at MAR or 00:MAR_lo (storeR, storeR_ZP)
                 case self.S_ST0:
-                    if m_zpage:
+                    if m_zpage and not (m_indx or m_indy):
                         v_sel_memory = self.MEM_ZP
                     else:
                         v_sel_memory = self.MEM_MAR
