@@ -9,7 +9,8 @@ finite state machine (self.state) evaluated in clock(), which py4hw can
 transpile to Verilog.
 
 The algorithmic CU is the reference: every state issues the control word of one
-clock() call of the generator, so both CUs are cycle equivalent.
+clock() call of the generator, so both CUs are cycle equivalent, except where
+noted in the deviations listed at the end of this docstring.
 
 Control word convention: every state issues its complete control word, all
 signals default to 0, except sel_memory, which keeps its previous value unless
@@ -39,7 +40,7 @@ States (one state = one clock() call of the algorithmic CU):
     S_RESET, S_FETCH0..3        resetCycle(), fetchIR()
     S_DECODE                    q_IR valid; first cycle of every instruction
     S_RETIRE                    'retired += 1; yield' in run()
-    S_HALT                      unknown / not yet implemented opcode
+    S_HALT                      unknown (illegal) opcode
     S_PC_INC, S_PC_CHK, S_PC_HI incPC(); continues at ret_state
     S_OPR0..3                   fetch byte at PC -> A/X/Y/MBR  (fetchA/X/Y/MBR)
     S_ADL0..3, S_ADH0..3        fetch byte at PC -> MAR_lo / MAR_hi
@@ -195,7 +196,7 @@ S_PSH1       = 40     # 2nd cycle of pushP()
 S_DSP0       = 41     # decSP()
 S_DSP1       = 42
 S_BR_TEST    = 43     # branch condition; retire cycle when not taken
-S_SAVEA1     = 44     # transferA_to_MAR_lo() 2nd cycle (save A)
+S_SAVEA1     = 44     # transferA_to_MAR_lo/MAR_hi/MBR() 2nd cycle (save A)
 S_BR_PCA0    = 45     # addMBR_to_PC(): PC_lo -> A
 S_BR_PCA1    = 46
 S_BR_SIGN    = 47     # addMBR_to_PC(): ALU = MBR to test the sign
@@ -203,9 +204,9 @@ S_BR_ADD     = 48     # addMBR_to_PC(): PC_lo = A + MBR
 S_BR_NEG     = 49     # negative offset: no carry -> PC_hi - 1
 S_BR_POS     = 50     # positive offset: carry -> PC_hi + 1
 S_BR_HI      = 51     # last cycle after the PC_hi adjust
-S_RESTA0     = 52     # transferMAR_lo_to_A() (restore A)
+S_RESTA0     = 52     # transferMAR_lo/MAR_hi/MBR_to_A() (restore A)
 S_RESTA1     = 53
-S_SAVEA0     = 54     # transferA_to_MAR_lo() 1st cycle (save A)
+S_SAVEA0     = 54     # transferA_to_MAR_lo/MAR_hi/MBR() 1st cycle (save A)
 S_ISP1       = 55     # incSP() 2nd cycle
 S_POP0       = 56     # popA(): A = mem[01:SP]
 S_POP1       = 57
@@ -970,7 +971,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_SP = 1
                         self.state = self.S_RTS0
                     else:
-                        # unknown or not yet implemented opcode
+                        # unknown (illegal) opcode
                         self.state = self.S_HALT
 
                 # ======== incPC(), shared, returns to ret_state ==================
@@ -1937,6 +1938,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     debug_retire()
                 case _:
                     # S_HALT (and any unused encoding): stay, all controls 0
+                    # except sel_memory, which keeps its value
                     self.state = self.S_HALT
 
         # ---------------- drive every output exactly once -------------------
