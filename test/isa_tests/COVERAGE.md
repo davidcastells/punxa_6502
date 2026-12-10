@@ -1,6 +1,6 @@
 # ISA test coverage
 
-Updated 2026-12-09. This covers the SingleCycle, Hybrid, Microcoded and Behavioral models.
+Updated 2026-12-10. This covers the SingleCycle, Hybrid, Microcoded and Behavioral models.
 For how to run the tests, see [README.md](README.md).
 
 ## Summary
@@ -12,7 +12,7 @@ For how to run the tests, see [README.md](README.md).
 | Test cases | 494 |
 | SingleCycle full suite | **54/54 PASS** |
 | Hybrid full suite | **50/54 PASS** (ASL, LSR, ROL and ROR fail, see [known issues](#known-issues)) |
-| Behavioral full suite | **51/54 PASS** (ASL, LSR and ROR fail, see [known issues](#known-issues)) |
+| Behavioral full suite | **54/54 PASS** |
 | Microcoded full suite | **49/54 PASS** (ASL, LSR, ROL, ROR and PLP fail, see [known issues](#known-issues) and [validation limitations](#validation-limitations)) |
 | Instructions without a test | 2 mnemonics, 2 pairs ([list below](#instructions-without-a-test)) |
 
@@ -107,16 +107,15 @@ These behaviours are not tested by any file:
 
 ## Known issues
 
-These are problems in how instructions behave. The Hybrid and Microcoded issues and the missing Behavioral modes make tests fail.
+These are problems in how instructions behave. The Hybrid and Microcoded issues make tests fail.
 
 | Area | Issue | Location |
 | --- | --- | --- |
 | SingleCycle | `abs,X` and `abs,Y` do not wrap at 16 bits, so `$FFFF,X` gives an address above 64 KiB. | [singlecycle_processor.py](../../punxa_6502/algorithmic/singlecycle_processor.py), lines 179 and 186 |
 | SingleCycle | Taken branches do not wrap the PC at `$FFFF`. | same file, lines 296-343 |
-| Hybrid and Microcoded | ASL, LSR and ROR in `abs` and `abs,X` save A at `$0100+SP` (`pushA`/`popA`), so they overwrite the free stack slot. If the operand is at `$0100+SP`, the push overwrites it before it is read, so the instruction works on A's value instead: the stored result and A are wrong, and the flags can be wrong too. The ASL, LSR and ROR tests detect it and fail on Hybrid. On Microcoded, ASL fails in the same case (10); LSR and ROR reach the runner's step limit first (see [validation limitations](#validation-limitations)). Earlier versions of these tests missed it because the `PHP` flag capture wrote to the same stack slot afterwards. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `executeASL_ABS`, `executeLSR_ABS`, `executeROR_ABS` and their `abs,X` versions |
-| Hybrid and Microcoded | ROL in `abs` and `abs,X` does not write its result. Since commit `0d861db`, `fetchMAR_A` leaves `mem_read=1` until the next instruction fetch, and the memory ignores a write while `mem_read=1`. The ROL test fails in case 11 (`abs`) on Hybrid. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `fetchMAR_A` |
+| Hybrid and Microcoded | ASL, LSR and ROR in `abs` and `abs,X` save A at `$0100+SP` (`pushA`/`popA`), so they overwrite the free stack slot. If the operand is at `$0100+SP`, the push overwrites it before it is read, so the instruction works on A's value instead: the stored result and A are wrong, and the flags can be wrong too. The ASL, LSR and ROR tests detect it and fail on Hybrid. On Microcoded, ASL fails in the same case (10); LSR and ROR reach the runner's step limit first (see [validation limitations](#validation-limitations)). Earlier versions of these tests missed it because the `PHP` flag capture wrote to the same stack slot afterwards. The Behavioral model does not have this issue: its control unit saves A in MBR instead of on the stack, as `executeROL_ABS` does, and passes these tests. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `executeASL_ABS`, `executeLSR_ABS`, `executeROR_ABS` and their `abs,X` versions |
+| Hybrid and Microcoded | ROL in `abs` and `abs,X` does not write its result. Since commit `0d861db`, `fetchMAR_A` leaves `mem_read=1` until the next instruction fetch, and the memory ignores a write while `mem_read=1`. The ROL test fails in case 11 (`abs`) on Hybrid. The Behavioral control unit returns `mem_read` to 0 after the read and passes this test. | [control_unit.py](../../punxa_6502/algorithmic/control_unit.py), `fetchMAR_A` |
 | Microcoded | PLP fails in case 1. Hybrid passes the same test with the same control unit, so the problem is in the microcoded model. The cause has not been analysed. | Not analysed |
-| Behavioral | ASL, LSR and ROR in `abs` and `abs,X` are not implemented yet. The control unit stops in `S_HALT` and the runner reports `CPU did not retire an instruction`. They are pending until the Hybrid ASL, LSR and ROR issue above is resolved, because the Behavioral control unit follows the algorithmic control unit cycle by cycle. | [control_unit.py](../../punxa_6502/behavioral/control_unit.py) |
 
 ## Validation limitations
 

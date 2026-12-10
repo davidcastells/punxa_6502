@@ -266,7 +266,7 @@ python tb_ISA_tests_Behavioral.py -c "runAllTests()"
 
 <pre>
 test_arith      100.0 %  |█████████████████████████████████████████████|
-test_bitmap     25.0 %   |████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+test_bitmap     100.0 %  |█████████████████████████████████████████████|
 test_ctrflow    100.0 %  |█████████████████████████████████████████████|
 test_data       100.0 %  |█████████████████████████████████████████████|
 test_logic      100.0 %  |█████████████████████████████████████████████|
@@ -287,10 +287,10 @@ Test test_arith_INC.asm             = OK
 Test test_arith_INX.asm             = OK
 Test test_arith_INY.asm             = OK
 Test test_arith_SBC.asm             = OK
-Test test_bitmap_ASL.asm            = FAILED - CPU did not retire an instruction after 100 clocks
-Test test_bitmap_LSR.asm            = FAILED - CPU did not retire an instruction after 100 clocks
+Test test_bitmap_ASL.asm            = OK
+Test test_bitmap_LSR.asm            = OK
 Test test_bitmap_ROL.asm            = OK
-Test test_bitmap_ROR.asm            = FAILED - CPU did not retire an instruction after 100 clocks
+Test test_bitmap_ROR.asm            = OK
 Test test_ctrflow_BCC.asm           = OK
 Test test_ctrflow_BCS.asm           = OK
 Test test_ctrflow_BEQ.asm           = OK
@@ -330,7 +330,7 @@ Test test_mcu_NOP.asm               = OK
 Test test_mcu_SEC.asm               = OK
 Test test_mcu_SED.asm               = OK
 Test test_mcu_SEI.asm               = OK
-Total: 54 Correct: 51 (94.4 %)
+Total: 54 Correct: 54 (100.0 %)
 ```
 
 ## More information
