@@ -9,7 +9,8 @@ finite state machine (self.state) evaluated in clock(), which py4hw can
 transpile to Verilog.
 
 The algorithmic CU is the reference: every state issues the control word of one
-clock() call of the generator, so both CUs are cycle equivalent.
+clock() call of the generator, so both CUs are cycle equivalent, except where
+noted in the deviations listed at the end of this docstring.
 
 Control word convention: every state issues its complete control word, all
 signals default to 0, except sel_memory, which keeps its previous value unless
@@ -19,7 +20,7 @@ S_RETIRE, S_FETCH0..3, CLD/SED/CLI/SEI/CLV and clearC(), because JMP (ind),
 BRK and RTI end with alu_op = INC and those cycles do not set it in the
 algorithmic CU.
 
-Implemented instructions (145 of the 151 NMOS opcodes):
+Implemented instructions (all 151 NMOS opcodes):
     NOP, CLC, SEC, CLD, SED, CLI, SEI, CLV, INX, INY, DEX, DEY,
     TAX, TAY, TXA, TYA, TXS, TSX, PHA, PHP, PLA, PLP, JSR, RTS, BRK, RTI
     LDA/LDX/LDY and CMP/CPX/CPY     #imm, zp, abs
@@ -31,17 +32,15 @@ Implemented instructions (145 of the 151 NMOS opcodes):
     LDA/STA/ADC/SBC/AND/ORA/EOR/CMP abs,X, abs,Y, (zp,X), (zp),Y
     LDY/INC/DEC                     abs,X
     LDX                             abs,Y
-    ASL/LSR/ROR                     A, zp, zp,X
-    ROL                             A, zp, zp,X, abs, abs,X
+    ASL/LSR/ROL/ROR                 A, zp, zp,X, abs, abs,X
     BEQ, BNE, BCC, BCS, BMI, BPL, BVC, BVS
-Not implemented yet: ASL/LSR/ROR abs and abs,X (0E, 1E, 4E, 5E, 6E, 7E).
 
 States (one state = one clock() call of the algorithmic CU):
 
     S_RESET, S_FETCH0..3        resetCycle(), fetchIR()
     S_DECODE                    q_IR valid; first cycle of every instruction
     S_RETIRE                    'retired += 1; yield' in run()
-    S_HALT                      unknown / not yet implemented opcode
+    S_HALT                      unknown (illegal) opcode
     S_PC_INC, S_PC_CHK, S_PC_HI incPC(); continues at ret_state
     S_OPR0..3                   fetch byte at PC -> A/X/Y/MBR  (fetchA/X/Y/MBR)
     S_ADL0..3, S_ADH0..3        fetch byte at PC -> MAR_lo / MAR_hi
@@ -99,7 +98,7 @@ States (one state = one clock() call of the algorithmic CU):
     (zp),Y       DECODE(PC+1) .. ADL0..3 ZPR0..3 IND0..7 IDX0..8 <access>
                      (ZPR0..3: pointer low byte -> MBR)
     <access>     (read = ZPR0..3 in zero page, LDM0..3 otherwise;
-                  LDA and ROL from MAR: LDM0 LDM1 LDM3)
+                  LDA and shifts from MAR: LDM0 LDM1 LDM3)
         store    ST0 ST1 incPC RETIRE
         load     read NZ0 NZ1 incPC RETIRE
         ALU op   read ALU0 ALU1 [BIT2] incPC RETIRE
@@ -109,7 +108,7 @@ States (one state = one clock() call of the algorithmic CU):
                      (INC abs: the last incPC is done before the read)
         shifts   SAVEA0 SAVEA1 read [CLRC0 CLRC1] SH0 SH1 ST0 ST1
                      RESTA0 RESTA1 incPC RETIRE
-                     (A is saved in MAR_hi in zero page, in MBR for ROL abs;
+                     (A is saved in MAR_hi in zero page, in MBR for abs, abs,X;
                      the operand is read into A; CLRC only in LSR)
         JMP abs  JMP0..2 RETIRE
         JMP ind  LDM0..3 (PC_lo) IND0..5 (PC_hi) RETIRE
@@ -123,8 +122,14 @@ Deviations from ControlUnit6502Algorithmic:
     goes to S_HALT (an exception cannot be synthesized)
   * fetchMAR_A() leaves mem_read = 1 until the next fetchIR(); here mem_read
     returns to 0 in S_LDM3, as in fetchMAR_X/Y/MBR(). Same number of cycles.
-    In ROL abs and abs,X this is needed for the result to be written: the
-    memory ignores a write while mem_read = 1.
+    In the shifts abs and abs,X this is needed for the result to be written:
+    the memory ignores a write while mem_read = 1.
+  * ASL, LSR and ROR abs and abs,X: the algorithmic CU saves A on the stack
+    (pushA(), popA()), which writes $0100+SP and gives wrong results when the
+    operand is at $0100+SP. Here they use the ROL abs sequence instead: A is
+    saved in MBR (transferA_to_MBR(), fetchMAR_A(), shift, storeA(),
+    transferMBR_to_A()), with clearC() before the shift in LSR. The stack is
+    not accessed, and the cycles differ from the algorithmic CU.
   * the instruction trace is printed by @py4hw.do_not_synthesize functions,
     which are not transpiled
 
@@ -191,7 +196,7 @@ S_PSH1       = 40     # 2nd cycle of pushP()
 S_DSP0       = 41     # decSP()
 S_DSP1       = 42
 S_BR_TEST    = 43     # branch condition; retire cycle when not taken
-S_SAVEA1     = 44     # transferA_to_MAR_lo() 2nd cycle (save A)
+S_SAVEA1     = 44     # transferA_to_MAR_lo/MAR_hi/MBR() 2nd cycle (save A)
 S_BR_PCA0    = 45     # addMBR_to_PC(): PC_lo -> A
 S_BR_PCA1    = 46
 S_BR_SIGN    = 47     # addMBR_to_PC(): ALU = MBR to test the sign
@@ -199,9 +204,9 @@ S_BR_ADD     = 48     # addMBR_to_PC(): PC_lo = A + MBR
 S_BR_NEG     = 49     # negative offset: no carry -> PC_hi - 1
 S_BR_POS     = 50     # positive offset: carry -> PC_hi + 1
 S_BR_HI      = 51     # last cycle after the PC_hi adjust
-S_RESTA0     = 52     # transferMAR_lo_to_A() (restore A)
+S_RESTA0     = 52     # transferMAR_lo/MAR_hi/MBR_to_A() (restore A)
 S_RESTA1     = 53
-S_SAVEA0     = 54     # transferA_to_MAR_lo() 1st cycle (save A)
+S_SAVEA0     = 54     # transferA_to_MAR_lo/MAR_hi/MBR() 1st cycle (save A)
 S_ISP1       = 55     # incSP() 2nd cycle
 S_POP0       = 56     # popA(): A = mem[01:SP]
 S_POP1       = 57
@@ -577,9 +582,13 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.OPCODE_ASL_ACC = id.OPCODE_ASL_ACC
         self.OPCODE_ASL_ZP = id.OPCODE_ASL_ZP
         self.OPCODE_ASL_ZPX = id.OPCODE_ASL_ZPX
+        self.OPCODE_ASL_ABS = id.OPCODE_ASL_ABS
+        self.OPCODE_ASL_ABSX = id.OPCODE_ASL_ABSX
         self.OPCODE_LSR_ACC = id.OPCODE_LSR_ACC
         self.OPCODE_LSR_ZP = id.OPCODE_LSR_ZP
         self.OPCODE_LSR_ZPX = id.OPCODE_LSR_ZPX
+        self.OPCODE_LSR_ABS = id.OPCODE_LSR_ABS
+        self.OPCODE_LSR_ABSX = id.OPCODE_LSR_ABSX
         self.OPCODE_ROL_ACC = id.OPCODE_ROL_ACC
         self.OPCODE_ROL_ZP = id.OPCODE_ROL_ZP
         self.OPCODE_ROL_ZPX = id.OPCODE_ROL_ZPX
@@ -588,6 +597,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.OPCODE_ROR_ACC = id.OPCODE_ROR_ACC
         self.OPCODE_ROR_ZP = id.OPCODE_ROR_ZP
         self.OPCODE_ROR_ZPX = id.OPCODE_ROR_ZPX
+        self.OPCODE_ROR_ABS = id.OPCODE_ROR_ABS
+        self.OPCODE_ROR_ABSX = id.OPCODE_ROR_ABSX
         self.OPCODE_BRK = id.OPCODE_BRK
         self.OPCODE_RTI = id.OPCODE_RTI
 
@@ -649,11 +660,14 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 or ir == self.OPCODE_INC_ABSX)
         is_dec = (ir == self.OPCODE_DEC_ZP or ir == self.OPCODE_DEC_ZPX or ir == self.OPCODE_DEC_ABS
                 or ir == self.OPCODE_DEC_ABSX)
-        is_asl = (ir == self.OPCODE_ASL_ACC or ir == self.OPCODE_ASL_ZP or ir == self.OPCODE_ASL_ZPX)
-        is_lsr = (ir == self.OPCODE_LSR_ACC or ir == self.OPCODE_LSR_ZP or ir == self.OPCODE_LSR_ZPX)
+        is_asl = (ir == self.OPCODE_ASL_ACC or ir == self.OPCODE_ASL_ZP or ir == self.OPCODE_ASL_ZPX
+                or ir == self.OPCODE_ASL_ABS or ir == self.OPCODE_ASL_ABSX)
+        is_lsr = (ir == self.OPCODE_LSR_ACC or ir == self.OPCODE_LSR_ZP or ir == self.OPCODE_LSR_ZPX
+                or ir == self.OPCODE_LSR_ABS or ir == self.OPCODE_LSR_ABSX)
         is_rol = (ir == self.OPCODE_ROL_ACC or ir == self.OPCODE_ROL_ZP or ir == self.OPCODE_ROL_ZPX
                 or ir == self.OPCODE_ROL_ABS or ir == self.OPCODE_ROL_ABSX)
-        is_ror = (ir == self.OPCODE_ROR_ACC or ir == self.OPCODE_ROR_ZP or ir == self.OPCODE_ROR_ZPX)
+        is_ror = (ir == self.OPCODE_ROR_ACC or ir == self.OPCODE_ROR_ZP or ir == self.OPCODE_ROR_ZPX
+                or ir == self.OPCODE_ROR_ABS or ir == self.OPCODE_ROR_ABSX)
         is_shift = (is_asl or is_lsr or is_rol or is_ror)
         m_acc = (ir == self.OPCODE_ASL_ACC or ir == self.OPCODE_LSR_ACC or ir == self.OPCODE_ROL_ACC
                 or ir == self.OPCODE_ROR_ACC)
@@ -696,7 +710,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         m_absx = (ir == self.OPCODE_LDA_ABSX or ir == self.OPCODE_LDY_ABSX or ir == self.OPCODE_STA_ABSX
                 or ir == self.OPCODE_ADC_ABSX or ir == self.OPCODE_SBC_ABSX or ir == self.OPCODE_AND_ABSX
                 or ir == self.OPCODE_ORA_ABSX or ir == self.OPCODE_EOR_ABSX or ir == self.OPCODE_CMP_ABSX
-                or ir == self.OPCODE_INC_ABSX or ir == self.OPCODE_DEC_ABSX or ir == self.OPCODE_ROL_ABSX)
+                or ir == self.OPCODE_INC_ABSX or ir == self.OPCODE_DEC_ABSX or ir == self.OPCODE_ROL_ABSX
+                or ir == self.OPCODE_ASL_ABSX or ir == self.OPCODE_LSR_ABSX or ir == self.OPCODE_ROR_ABSX)
         m_absy = (ir == self.OPCODE_LDA_ABSY or ir == self.OPCODE_LDX_ABSY or ir == self.OPCODE_STA_ABSY
                 or ir == self.OPCODE_ADC_ABSY or ir == self.OPCODE_SBC_ABSY or ir == self.OPCODE_AND_ABSY
                 or ir == self.OPCODE_ORA_ABSY or ir == self.OPCODE_EOR_ABSY or ir == self.OPCODE_CMP_ABSY)
@@ -709,6 +724,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                 or ir == self.OPCODE_CMP_ABS or ir == self.OPCODE_CPX_ABS or ir == self.OPCODE_CPY_ABS
                 or ir == self.OPCODE_BIT_ABS or ir == self.OPCODE_INC_ABS or ir == self.OPCODE_DEC_ABS
                 or ir == self.OPCODE_JSR_ABS or ir == self.OPCODE_JMP_IND or ir == self.OPCODE_ROL_ABS
+                or ir == self.OPCODE_ASL_ABS or ir == self.OPCODE_LSR_ABS or ir == self.OPCODE_ROR_ABS
                 or m_absidx)
         # PC is loaded from the address in MAR (JMP pointer, BRK vector)
         m_pcind = (ir == self.OPCODE_JMP_IND or ir == self.OPCODE_BRK)
@@ -955,7 +971,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_SP = 1
                         self.state = self.S_RTS0
                     else:
-                        # unknown or not yet implemented opcode
+                        # unknown (illegal) opcode
                         self.state = self.S_HALT
 
                 # ======== incPC(), shared, returns to ret_state ==================
@@ -1299,7 +1315,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.ret_state = self.S_LDM0
                         self.state = self.S_PC_INC
                     elif is_shift:
-                        # ROL abs: save A, then fetchMAR_A()
+                        # shifts abs: save A in MBR, then fetchMAR_A()
                         self.state = self.S_SAVEA0
                     else:
                         self.state = self.S_LDM0
@@ -1431,18 +1447,18 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.state = self.S_PC_INC
 
                 # ======== byte at MAR -> A/X/Y/MBR (fetchMAR_A/X/Y/MBR) ==========
-                # fetchMAR_A() (LDA, ROL) loads A during the two read cycles (the
-                # second one latches the valid data) and skips S_LDM2
+                # fetchMAR_A() (LDA, shifts abs and abs,X) loads A during the two
+                # read cycles (the second one latches the valid data) and skips S_LDM2
                 case self.S_LDM0:
                     v_sel_memory = self.MEM_MAR
                     v_mem_read = 1
-                    if is_lda or is_rol:
+                    if is_lda or is_shift:
                         v_sel_databus = self.DATA_MEM
                         v_e_A = 1
                     self.state = self.S_LDM1
                 case self.S_LDM1:
                     v_mem_read = 1
-                    if is_lda or is_rol:
+                    if is_lda or is_shift:
                         v_sel_databus = self.DATA_MEM
                         v_e_A = 1
                         self.state = self.S_LDM3
@@ -1467,7 +1483,9 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_sel_databus = self.DATA_ALU
                     if is_load:
                         self.state = self.S_NZ0
-                    elif is_rol:
+                    elif is_lsr:
+                        self.state = self.S_CLRC0
+                    elif is_shift:
                         self.state = self.S_SH0
                     elif m_pcind:
                         # incMAR_lo(), then PC_hi
@@ -1729,7 +1747,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
                 # ======== save / restore A (branches, CPX, CPY, shifts) ==========
                 # MAR_lo is used, except when it holds the operand address: zero
-                # page CPX/CPY/shifts use MAR_hi and ROL abs, abs,X use MBR
+                # page CPX/CPY/shifts use MAR_hi and shifts abs, abs,X use MBR
                 case self.S_SAVEA0:
                     # transferA_to_MAR_lo() / _MAR_hi() / _MBR()
                     v_alu_op = self.ALU_OP_BYPASS
@@ -1920,6 +1938,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     debug_retire()
                 case _:
                     # S_HALT (and any unused encoding): stay, all controls 0
+                    # except sel_memory, which keeps its value
                     self.state = self.S_HALT
 
         # ---------------- drive every output exactly once -------------------
