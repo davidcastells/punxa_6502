@@ -20,7 +20,7 @@ python tb_ISA_tests.py -c "runAllTests()"
 <pre>
 test_arith      100.0 %  |█████████████████████████████████████████████|
 test_bitmap     100.0 %  |█████████████████████████████████████████████|
-test_ctrflow    100.0 %  |█████████████████████████████████████████████|
+test_ctrflow    84.6 %   |███████████████████████████████████████░░░░░░|
 test_data       100.0 %  |█████████████████████████████████████████████|
 test_logic      100.0 %  |█████████████████████████████████████████████|
 test_mcu        100.0 %  |█████████████████████████████████████████████|
@@ -50,10 +50,12 @@ Test test_ctrflow_BEQ.asm           = OK
 Test test_ctrflow_BMI.asm           = OK
 Test test_ctrflow_BNE.asm           = OK
 Test test_ctrflow_BPL.asm           = OK
+Test test_ctrflow_BRK.asm           = FAILED - op 00 not handled (BRK IMP)
 Test test_ctrflow_BVC.asm           = OK
 Test test_ctrflow_BVS.asm           = OK
 Test test_ctrflow_JMP.asm           = OK
 Test test_ctrflow_JSR.asm           = OK
+Test test_ctrflow_RTI.asm           = FAILED - op 40 not handled (RTI IMP)
 Test test_ctrflow_RTS.asm           = OK
 Test test_data_LDA.asm              = OK
 Test test_data_LDX.asm              = OK
@@ -83,7 +85,7 @@ Test test_mcu_NOP.asm               = OK
 Test test_mcu_SEC.asm               = OK
 Test test_mcu_SED.asm               = OK
 Test test_mcu_SEI.asm               = OK
-Total: 54 Correct: 54 (100.0 %)
+Total: 56 Correct: 54 (96.4 %)
 ```
 
 ## Multi-cycle hybrid design
@@ -134,10 +136,12 @@ Test test_ctrflow_BEQ.asm           = OK
 Test test_ctrflow_BMI.asm           = OK
 Test test_ctrflow_BNE.asm           = OK
 Test test_ctrflow_BPL.asm           = OK
+Test test_ctrflow_BRK.asm           = OK
 Test test_ctrflow_BVC.asm           = OK
 Test test_ctrflow_BVS.asm           = OK
 Test test_ctrflow_JMP.asm           = OK
 Test test_ctrflow_JSR.asm           = OK
+Test test_ctrflow_RTI.asm           = OK
 Test test_ctrflow_RTS.asm           = OK
 Test test_data_LDA.asm              = OK
 Test test_data_LDX.asm              = OK
@@ -167,7 +171,7 @@ Test test_mcu_NOP.asm               = OK
 Test test_mcu_SEC.asm               = OK
 Test test_mcu_SED.asm               = OK
 Test test_mcu_SEI.asm               = OK
-Total: 54 Correct: 50 (92.6 %)
+Total: 56 Correct: 52 (92.9 %)
 ```
 
 ## Multi-cycle microcoded design
@@ -183,7 +187,7 @@ python tb_ISA_tests_Multicycle.py -c "runAllTests()"
 <pre>
 test_arith      100.0 %  |█████████████████████████████████████████████|
 test_bitmap     0.0 %    |░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
-test_ctrflow    100.0 %  |█████████████████████████████████████████████|
+test_ctrflow    92.3 %   |██████████████████████████████████████████░░░|
 test_data       93.8 %   |███████████████████████████████████████████░░|
 test_logic      100.0 %  |█████████████████████████████████████████████|
 test_mcu        100.0 %  |█████████████████████████████████████████████|
@@ -213,10 +217,12 @@ Test test_ctrflow_BEQ.asm           = OK
 Test test_ctrflow_BMI.asm           = OK
 Test test_ctrflow_BNE.asm           = OK
 Test test_ctrflow_BPL.asm           = OK
+Test test_ctrflow_BRK.asm           = OK
 Test test_ctrflow_BVC.asm           = OK
 Test test_ctrflow_BVS.asm           = OK
 Test test_ctrflow_JMP.asm           = OK
 Test test_ctrflow_JSR.asm           = OK
+Test test_ctrflow_RTI.asm           = FAILED - Failed in test case 1
 Test test_ctrflow_RTS.asm           = OK
 Test test_data_LDA.asm              = OK
 Test test_data_LDX.asm              = OK
@@ -246,7 +252,7 @@ Test test_mcu_NOP.asm               = OK
 Test test_mcu_SEC.asm               = OK
 Test test_mcu_SED.asm               = OK
 Test test_mcu_SEI.asm               = OK
-Total: 54 Correct: 49 (90.7 %)
+Total: 56 Correct: 50 (89.3 %)
 ```
 
 ## Multi-cycle behavioral design
@@ -297,10 +303,12 @@ Test test_ctrflow_BEQ.asm           = OK
 Test test_ctrflow_BMI.asm           = OK
 Test test_ctrflow_BNE.asm           = OK
 Test test_ctrflow_BPL.asm           = OK
+Test test_ctrflow_BRK.asm           = OK
 Test test_ctrflow_BVC.asm           = OK
 Test test_ctrflow_BVS.asm           = OK
 Test test_ctrflow_JMP.asm           = OK
 Test test_ctrflow_JSR.asm           = OK
+Test test_ctrflow_RTI.asm           = OK
 Test test_ctrflow_RTS.asm           = OK
 Test test_data_LDA.asm              = OK
 Test test_data_LDX.asm              = OK
@@ -330,7 +338,7 @@ Test test_mcu_NOP.asm               = OK
 Test test_mcu_SEC.asm               = OK
 Test test_mcu_SED.asm               = OK
 Test test_mcu_SEI.asm               = OK
-Total: 54 Correct: 54 (100.0 %)
+Total: 56 Correct: 56 (100.0 %)
 ```
 
 ## More information
