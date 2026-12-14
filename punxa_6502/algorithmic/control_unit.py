@@ -155,7 +155,7 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
         yield
         yield
         control['sel_memory'].prepare(self.MEM_PC) 
-        control['sel_databus'].prepare(self.DATA_MEM) 
+        #control['sel_databus'].prepare(self.DATA_MEM) 
         control['e_A'].prepare(0)
         control['sel_databus'].prepare(self.DATA_ALU) 
         yield
@@ -803,7 +803,7 @@ class ControlUnit6502Algorithmic(py4hw.Logic):
         c = self.status['q_C'].get()
         z = self.status['q_Z'].get()
         n = self.status['q_N'].get()
-        print(f'\t\t\tASL A\t\t--> A={a:02X} C={c} N={n} Z={z}')
+        print(f'\t\tASL A\t\t--> A={a:02X} C={c} N={n} Z={z}')
         
     def executeASL_ZP(self):
         yield from self.incPC()
