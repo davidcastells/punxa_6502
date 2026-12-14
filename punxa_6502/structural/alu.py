@@ -164,7 +164,11 @@ class ALUStructural(ALU):
         results[self.OP_CMP] = add_r
         results[self.OP_ROR] = ror_r
         
-        py4hw.Mux(self, 'mux', op, results, r)
+        #py4hw.Mux(self, 'mux', op, results, r)
+        py4hw.SelectDefault(self, 'mux', [ops[self.OP_BYPASS], ops[self.OP_AND],
+                                          ops[self.OP_OR], ops[self.OP_XOR],
+                                          ops[self.OP_ROR]],
+                            [b, and_r, or_r, xor_r, ror_r], add_r, r)
         
         py4hw.Or(self, 'emit_carry', [ops[self.OP_ADD], ops[self.OP_ADD_NO_CARRY], 
                                       ops[self.OP_CMP], ops[self.OP_DEC], 
