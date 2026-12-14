@@ -771,6 +771,104 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         v_d_I = 0
         v_d_V = 0
 
+        # ---------------- debugging output (simulation only) ----------------
+        # debug_fetch (S_FETCH0) prints the PC and debug_decode (S_DECODE) the
+        # opcode. debug_operand records each operand byte in the cycle it is on
+        # the databus (S_OPR3, S_ADL3, S_ADH3), and debug_retire prints the
+        # instruction and its results in the retire cycle (S_RETIRE, or
+        # S_BR_TEST for a branch not taken). These two are defined here
+        # because they are called from more than one state. _debug_pc and
+        # _debug_ops are created by debug_fetch, not in __init__, where every
+        # attribute becomes a Verilog variable.
+        @py4hw.do_not_synthesize
+        def debug_operand():
+            self._debug_ops.append(self.parent.children['datapath']._wires['databus'].get())
+
+        @py4hw.do_not_synthesize
+        def debug_retire(taken):
+            # taken: for a branch, whether it was taken
+            dp = self.parent.children['datapath']._wires
+            mn, mode = id.ins_to_str(ir)
+            b = self._debug_ops
+            op = ''
+            if mode == id.ADDRESSING_ACCUMULATOR:
+                op = 'A'
+            elif mode == id.ADDRESSING_IMMEDIATE:
+                op = f'#{b[0]:02X}'
+            elif mode == id.ADDRESSING_RELATIVE:
+                off = b[0] - 256 if b[0] & 0x80 else b[0]
+                op = f'${(self._debug_pc + 2 + off) & 0xFFFF:04X}'
+            elif len(b) == 1:
+                op = f'${b[0]:02X}'
+            elif len(b) == 2:
+                op = f'${b[1]:02X}{b[0]:02X}'
+            op = {id.ADDRESSING_ZEROPAGEX: '{},X', id.ADDRESSING_ZEROPAGEY: '{},Y',
+                  id.ADDRESSING_ABSOLUTEX: '{},X', id.ADDRESSING_ABSOLUTEY: '{},Y',
+                  id.ADDRESSING_INDIRECT: '({})', id.ADDRESSING_INDIRECTX: '({},X)',
+                  id.ADDRESSING_INDIRECTY: '({}),Y'}.get(mode, '{}').format(op)
+
+            r = lambda name: dp['q_' + name].get()
+            reg = lambda name: f'{name}={r(name):02X}'
+            flags = lambda names: ' '.join(f'{n}={self.status["q_" + n].get()}' for n in names)
+            pc = f'PC={r("PC"):04X}'
+            sp = reg('SP')
+            target = {'LDA': 'A', 'LDX': 'X', 'LDY': 'Y', 'AND': 'A', 'ORA': 'A', 'EOR': 'A',
+                      'TAX': 'X', 'TAY': 'Y', 'TXA': 'A', 'TYA': 'A', 'TSX': 'X',
+                      'INX': 'X', 'INY': 'Y', 'DEX': 'X', 'DEY': 'Y'}
+            stored = {'STA': 'A', 'STX': 'X', 'STY': 'Y'}
+            compared = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}
+            branch = {'BCC': 'C', 'BCS': 'C', 'BNE': 'Z', 'BEQ': 'Z',
+                      'BPL': 'N', 'BMI': 'N', 'BVC': 'V', 'BVS': 'V'}    # flag tested
+            flag = {'CLC': 'C', 'SEC': 'C', 'CLD': 'D', 'SED': 'D',
+                    'CLI': 'I', 'SEI': 'I', 'CLV': 'V'}
+            res = []
+            if mn in target:
+                res += [reg(target[mn]), flags('NZ')]
+            elif mn in stored:
+                # zero page modes write at 00:MAR_lo, the others at MAR
+                zp = mode in (id.ADDRESSING_ZEROPAGE, id.ADDRESSING_ZEROPAGEX, id.ADDRESSING_ZEROPAGEY)
+                ea = r('MAR_lo') if zp else r('MAR')
+                res.append(f'[{ea:04X}]={r(stored[mn]):02X}')
+            elif mn in ('ADC', 'SBC'):
+                res += [reg('A'), flags('NVZC')]
+            elif mn in compared:
+                res += [reg(compared[mn]), flags('NZC')]
+            elif mn == 'BIT':
+                res += [reg('A'), flags('NVZ')]
+            elif mn in ('INC', 'DEC'):
+                res.append(flags('NZ'))
+            elif mn in ('ASL', 'LSR', 'ROL', 'ROR'):
+                if mode == id.ADDRESSING_ACCUMULATOR:
+                    res.append(reg('A'))
+                res.append(flags('NZC'))
+            elif mn in branch:
+                res.append(f'{flags(branch[mn])} {"taken" if taken else "not taken"} {pc}')
+            elif mn in flag:
+                res.append(flags(flag[mn]))
+            elif mn == 'TXS':
+                res.append(sp)
+            elif mn in ('PHA', 'PHP'):
+                # pushed at 01:(SP+1); PHP pushes P with B and bit 5 set (= q_P)
+                v = r('A') if mn == 'PHA' else r('P')
+                res += [f'[{0x100 + ((r("SP") + 1) & 0xFF):04X}]={v:02X}', sp]
+            elif mn == 'PLA':
+                res += [f'[{0x100 + r("SP"):04X}]={r("A"):02X}', reg('A'), flags('NZ'), sp]
+            elif mn == 'PLP':
+                res += [flags('NVDIZC'), sp]
+            elif mn == 'JMP':
+                res.append(pc)
+            elif mn in ('JSR', 'RTS'):
+                res += [pc, sp]
+            elif mn == 'BRK':
+                res += [pc, sp, flags('I')]
+            elif mn == 'RTI':
+                res += [pc, sp, flags('NVDIZC')]
+
+            line = f'\t\t{mn} {op}'.rstrip()
+            if res:
+                line += '\t\t--> ' + ' '.join(res)
+            print(line)
+
         # ---------------- next state and control word -----------------------
         if self.reset.get():
             v_sel_memory = self.MEM_PC
@@ -786,6 +884,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     @py4hw.do_not_synthesize
                     def debug_fetch():
                         pc = self.parent.children['datapath']._wires['q_PC'].get()
+                        self._debug_pc = pc
+                        self._debug_ops = []
                         if pc in self.parent.inv_symbols.keys():
                             print('{}:'.format(self.parent.inv_symbols[pc]))
                         print(f'{pc:04X} - ', end='')
@@ -1156,6 +1256,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_e_MBR = 1
                     self.state = self.S_OPR3
                 case self.S_OPR3:
+                    debug_operand()
                     v_sel_databus = self.DATA_ALU
                     if is_branch:
                         self.ret_state = self.S_BR_TEST
@@ -1267,6 +1368,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_e_MAR_lo = 1
                     self.state = self.S_ADL3
                 case self.S_ADL3:
+                    debug_operand()
                     v_sel_databus = self.DATA_ALU
                     if m_zpx or m_zpy or m_indx:
                         # zero page indexed: addX_to_MAR() / addY_to_MAR()
@@ -1298,6 +1400,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     self.state = self.S_ADH3
                 
                 case self.S_ADH3:
+                    debug_operand()
                     v_sel_databus = self.DATA_ALU
                     if ir == self.OPCODE_JMP_ABS:
                         self.state = self.S_JMP0
@@ -1744,6 +1847,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         # not taken: this is the retire cycle
                         self.retired += 1
                         self.state = self.S_FETCH0
+                        debug_retire(taken)
 
                 # ======== save / restore A (branches, CPX, CPY, shifts) ==========
                 # MAR_lo is used, except when it holds the operand address: zero
@@ -1899,43 +2003,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_alu_op = self.control['alu_op'].get()
                     self.retired += 1
                     self.state = self.S_FETCH0
-                    
-                    @py4hw.do_not_synthesize
-                    def debug_retire():
-                        if (is_lda):
-                            a = self.parent.children['datapath']._wires['q_A'].get()
-                            n = self.status['q_N'].get()
-                            z = self.status['q_Z'].get()
-                            print(f'\t\tLDA #{a:02X}\t\t--> A={a:02X} N={n} Z={z}')
-                        elif (is_ldx):
-                            x = self.parent.children['datapath']._wires['q_X'].get()
-                            n = self.status['q_N'].get()
-                            z = self.status['q_Z'].get()
-                            print(f'\t\tLDX #{x:02X}\t\t--> X={x:02X} N={n} Z={z}')
-                        elif (is_sta):
-                            mar = self.parent.children['datapath']._wires['q_MAR'].get()
-                            a = self.parent.children['datapath']._wires['q_A'].get()
-                            print(f'\tSTA ${mar:04X} \t-->[{mar:04X}]={a:02X}')
-                        elif (is_transfer):
-                            if (ir == self.OPCODE_TXS):
-                                s = self.parent.children['datapath']._wires['q_SP'].get()
-                                print(f'\t\tTXS\t\t--> SP={s:02X}')
-                        elif (ir == self.OPCODE_CLC):
-                            c = self.status['q_C'].get()
-                            print(f'\t\tCLC \t\t--> (C={c})' )
-                        elif (ir == self.OPCODE_CLD):
-                            c = self.status['q_C'].get()
-                            print(f'\t\tCLD \t\t--> (C={c})' )
-                        elif (ir == self.OPCODE_JSR_ABS):
-                            pc = self.parent.children['datapath']._wires['q_PC'].get()
-                            sp = self.parent.children['datapath']._wires['q_SP'].get()
-                            print(f'\tJSR ${pc:04X}\t\t--> PC={pc:04X} SP={sp:02X}')
-                        elif (ir == self.OPCODE_RTS):
-                            pc = self.parent.children['datapath']._wires['q_PC'].get()
-                            sp = self.parent.children['datapath']._wires['q_SP'].get()
-                            print(f'\tRTS\t\t--> PC={pc:04X} SP={sp:02X}')
-                        
-                    debug_retire()
+                    # a branch only reaches S_RETIRE when it is taken
+                    debug_retire(1)
                 case _:
                     # S_HALT (and any unused encoding): stay, all controls 0
                     # except sel_memory, which keeps its value
