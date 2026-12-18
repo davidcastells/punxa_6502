@@ -1,10 +1,10 @@
-all: hello.bin
+all: mandelbrot.bin
 
 clean:
-	rm -f hello.ihx
+	rm -f mandelbrot.ihx
 
-hello.ihx: hello.c
-	sdcc -mmos6502 hello.c
+mandelbrot.ihx: mandelbrot.c
+	sdcc -mmos6502 mandelbrot.c
 
-hello.bin: hello.ihx
-	sdobjcopy -I ihex -O binary hello.ihx hello.bin
+mandelbrot.bin: mandelbrot.ihx
+	sdobjcopy -I ihex -O binary mandelbrot.ihx mandelbrot.bin
