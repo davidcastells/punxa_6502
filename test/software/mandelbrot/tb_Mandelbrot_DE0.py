@@ -11,6 +11,7 @@ import py4hw
 import punxa_6502 as punxa
 
 from punxa_6502.interactive_commands import *
+import sdram
 
 class ParseHexFile:
     def __init__(self, filename):
@@ -98,8 +99,9 @@ def buildHw(arch):
     mem_width = 8
     mem_base = 0
     
-    port_c = punxa.MemoryInterface(hw, 'port_c', mem_width, 16)
-    port_m = punxa.MemoryInterface(hw, 'port_m', mem_width, 12)
+    port_c = punxa.MemoryInterface(hw, 'port_c', mem_width, 16) # 64 kB
+    port_m = punxa.MemoryInterface(hw, 'port_m', mem_width, 12) # 4 kB
+    port_s = punxa.MemoryInterface(hw, 'port_s', mem_width, 10) # 1 kB
     port_u = punxa.MemoryInterface(hw, 'port_u', mem_width, 2)
     port_p = punxa.MemoryInterface(hw, 'port_p', mem_width, 2)
     port_t = punxa.MemoryInterface(hw, 'port_t', mem_width, 2)
@@ -108,13 +110,13 @@ def buildHw(arch):
     
     py4hw.Buf(hw, 'tx', serial.tx, gpio_out[7])
     
-
-    UART_BASE = 0xE000
-    PIO_BASE =  0xE010
-    TEMP_BASE = 0xE020
+    SDRAM_BASE  = 0x2000
+    UART_BASE   = 0xE000
+    PIO_BASE    = 0xE010
+    TEMP_BASE   = 0xE020
         
     bus = punxa.MultiplexedBusStructural(hw, 'bus', port_c, [(port_m, mem_base),
-                                          #(port_d, 0x01BFF00000),
+                                          (port_s, SDRAM_BASE),
                                           (port_u, UART_BASE),
                                           (port_p, PIO_BASE),
                                           (port_t, TEMP_BASE),
@@ -122,9 +124,15 @@ def buildHw(arch):
                                           ])
     
 
+    ctrl = sdram.MemoryControllerInterface(hw, 'ctrl')
+    sdram_if = sdram.SDRAMInterface(hw, 'sdram')
+    
+    sdram.SdramWindow(hw, 'window', port_s, ctrl)
+    sdram.SdramController(hw, 'ctrl', ctrl, sdram_if, clk_mhz=50, burst_len=1)
+    sdram.SdramModel(hw, 'memory', sdram_if, 50)
     
     from intelhex import IntelHex
-    ih = IntelHex('hello.ihx')
+    ih = IntelHex('mandelbrot.ihx')
     
     nmi_lo =   ih[0xFFFA]
     nmi_hi =   ih[0xFFFB]
@@ -144,7 +152,7 @@ def buildHw(arch):
         #memory = punxa.SparseMemory(hw, 'main_memory', mem_width, 32, port_m, mem_base=mem_base)
         from py4hw.external.altera.ip.alt import alt_sync_ram
         memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                          port_m.write, port_m.read_data, init_file='hello.ihx')
+                          port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
         
         cpu.nmi_address = (nmi_hi << 8) | nmi_lo
         cpu.reset_address = (reset_hi << 8) | reset_lo
@@ -160,7 +168,7 @@ def buildHw(arch):
     
         from py4hw.external.altera.ip.alt import alt_sync_ram
         memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                          port_m.write, port_m.read_data, init_file='hello.ihx')
+                          port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
     
         from punxa_6502.structural.uart_6551 import Uart6551
         uart = Uart6551(hw, 'uart', port_u, reset, serial)
@@ -182,7 +190,7 @@ def buildHw(arch):
     
         from py4hw.external.altera.ip.alt import alt_sync_ram
         memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                      port_m.write, port_m.read_data, init_file='hello.ihx')
+                      port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
         
         py4hw.Constant(hw, 'resp', 1, port_m.resp) # force memory response
     
@@ -202,7 +210,7 @@ def buildHw(arch):
     
     
     # Load symbols
-    symbols = punxa.readSymbolsDir('hello.map')
+    symbols = punxa.readSymbolsDir('mandelbrot.map')
     
     cpu.loadSymbols(symbols)
     
