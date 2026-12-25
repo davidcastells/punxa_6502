@@ -54,6 +54,8 @@ def buildHw(arch):
     global cpu
     global mem
     global uart
+    global wvf
+    global bus
     
     import punxa_6502.interactive_commands as cmd
     from py4hw.external.platforms.terasic import DE0
@@ -128,7 +130,7 @@ def buildHw(arch):
     sdram_if = sdram.SDRAMInterface(hw, 'sdram')
     
     sdram.SdramWindow(hw, 'window', port_s, ctrl)
-    sdram.SdramController(hw, 'ctrl', ctrl, sdram_if, clk_mhz=50, burst_len=1)
+    sdram.SdramController(hw, 'ctrl', ctrl, sdram_if, clk_mhz=50, burst_len=1, init_us=0)
     sdram.SdramModel(hw, 'memory', sdram_if, 50)
     
     from intelhex import IntelHex
@@ -149,10 +151,6 @@ def buildHw(arch):
         from punxa_6502.behavioral.uart_6551 import Uart6551
         uart = Uart6551(hw, 'uart', port_u, reset, serial)
         
-        #memory = punxa.SparseMemory(hw, 'main_memory', mem_width, 32, port_m, mem_base=mem_base)
-        from py4hw.external.altera.ip.alt import alt_sync_ram
-        memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                          port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
         
         cpu.nmi_address = (nmi_hi << 8) | nmi_lo
         cpu.reset_address = (reset_hi << 8) | reset_lo
@@ -166,9 +164,6 @@ def buildHw(arch):
         print('Building Multi Cycle Structural Datapath + Behavioral Control Unit Model')
         cpu = MultiCycleBehavioral6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
     
-        from py4hw.external.altera.ip.alt import alt_sync_ram
-        memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                          port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
     
         from punxa_6502.structural.uart_6551 import Uart6551
         uart = Uart6551(hw, 'uart', port_u, reset, serial)
@@ -188,11 +183,6 @@ def buildHw(arch):
         print('Building Multi Cycle Structural Datapath + Algorithmic Control Unit Model')
         cpu = punxa.MultiCycle6502(hw, 'cpu', port_c, reset, irq, nmi, (reset_hi << 8) | reset_lo)
     
-        from py4hw.external.altera.ip.alt import alt_sync_ram
-        memory = alt_sync_ram(hw, 'main_memory', port_m.address, port_m.write_data, 
-                      port_m.write, port_m.read_data, init_file='mandelbrot.ihx')
-        
-        py4hw.Constant(hw, 'resp', 1, port_m.resp) # force memory response
     
         from punxa_6502.structural.uart_6551 import Uart6551
         uart = Uart6551(hw, 'uart', port_u, reset, serial)
@@ -208,6 +198,9 @@ def buildHw(arch):
         from punxa_6502.structural.temperature import TempSensor
         TempSensor(hw, 'temp', port_t, reset)
     
+    
+    from memory import wrapped_alt_sync_ram
+    memory = wrapped_alt_sync_ram(hw, 'main_memory', port_m, init_file='mandelbrot.ihx')
     
     # Load symbols
     symbols = punxa.readSymbolsDir('mandelbrot.map')
@@ -239,7 +232,20 @@ def buildHw(arch):
         watch.append(serial.tx)
         wvf = py4hw.Waveform(hw, 'wvf', watch)
     
+    if (arch == 'be'):
+        window = hw.children['window']
+        watch = py4hw.debug.getPorts(window)
+        watch.extend(py4hw.debug.getPorts(bus))
+        wvf = py4hw.Waveform(hw, 'wvf', watch)
+    if (arch == 'sc'):
+        watch = py4hw.debug.getPorts(hw.children['window'])
+        watch.extend(py4hw.debug.getPorts(hw.children['ctrl']))
+        #watch.extend(py4hw.debug.getPorts(bus))
+        wvf = py4hw.Waveform(hw, 'wvf', watch)        
+
+buildHw('sc')   # Single Cycle
+
 #buildHw('mc')  # microcoded control unit version
-buildHw('be')   # behavioral control unit
+#buildHw('be')   # behavioral control unit
 
 
