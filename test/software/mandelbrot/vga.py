@@ -47,13 +47,13 @@ class VGATestPattern(py4hw.Logic):
         # 8 vertical colour bars; black during blanking
         bar = self.x // (self.H_ACTIVE // 8) if (hactive and vactive) else 0
 
-        self.vga_if.r.prepare(0xFF if bar & 1 else 0)
-        self.vga_if.g.prepare(0xFF if bar & 2 else 0)
-        self.vga_if.b.prepare(0xFF if bar & 4 else 0)
-        self.vga_if.hsync.prepare(0 if in_hsync else 1)
-        self.vga_if.vsync.prepare(0 if in_vsync else 1)
-        self.vga_if.hactive.prepare(1 if hactive else 0)
-        self.vga_if.vactive.prepare(1 if vactive else 0)
+        self.vga_if.R.prepare(0xFF if bar & 1 else 0)
+        self.vga_if.G.prepare(0xFF if bar & 2 else 0)
+        self.vga_if.B.prepare(0xFF if bar & 4 else 0)
+        self.vga_if.HS.prepare(0 if in_hsync else 1)
+        self.vga_if.VS.prepare(0 if in_vsync else 1)
+        #self.vga_if.hactive.prepare(1 if hactive else 0)
+        #self.vga_if.vactive.prepare(1 if vactive else 0)
 
         self.x += 1
         if self.x >= self.H_TOTAL:
