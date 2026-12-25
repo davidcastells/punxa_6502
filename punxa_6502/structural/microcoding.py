@@ -176,8 +176,9 @@ class MicrocodedControlUnit6502(py4hw.Logic):
         py4hw.Range(self, 'ins', rom_line, nac+3+nsw-1, nac+nsw, ins)
 
         RetiredInsCounter(self, 'retired', act_finish_dispatch)
+        
         InstructionTracer(self, 'tracer', act_finish_dispatch, status,
-                  self.parent.children['datapath'])
+                  self.parent.children['datapath'], control=control)
 
 class RetiredInsCounter(py4hw.Logic):
     def __init__(self, parent, name, inc):
@@ -193,55 +194,7 @@ class RetiredInsCounter(py4hw.Logic):
         if (self.inc.get() == 1):
             self.v += 1 
 
-class InstructionTracer(py4hw.Logic):
-    """Simulation-only. Prints one line per retired instruction."""
 
-    def __init__(self, parent, name, retire, status, datapath, read_byte=None):
-        super().__init__(parent, name)
-        self.addIn('retire', retire)
-        self.addIn('q_IR', status['q_IR'])
-        self.retire = retire
-        self.status = status
-        self.dp = datapath
-        self.read_byte = read_byte      # optional: callable(addr) -> byte
-        self.pending = False            # retire seen on the previous cycle
-        self.pc_start = None
-
-    def clock(self):
-        w = self.dp._wires
-
-        # Report one cycle AFTER retire so the last micro-op has latched
-        if self.pending:
-            self.pending = False
-            self.report()
-            self.pc_start = w['q_PC'].get()   # PC of the next instruction
-
-        if self.retire.get():
-            self.pending = True
-            
-    def isSynthesizable(self):
-        return False
-
-    def report(self):
-        w = self.dp._wires
-        st = self.status
-        op = st['q_IR'].get()
-        from punxa_6502 import ins_to_str
-        from punxa_6502 import OPERAND_SIZE_MAP
-        ins, addressing = ins_to_str(op)
-        nbytes = OPERAND_SIZE_MAP[addressing]
-
-        operands = ''
-        if self.read_byte is not None and self.pc_start is not None:
-            operands = ' '.join(f'{self.read_byte(self.pc_start + 1 + i):02X}'
-                                for i in range(nbytes))
-
-        pc = f'{self.pc_start:04X}' if self.pc_start is not None else '????'
-        print(f'{pc} - {op:02X} {operands:<6} {ins} {addressing:<10} '
-              f'A={w["q_A"].get():02X} X={w["q_X"].get():02X} '
-              f'Y={w["q_Y"].get():02X} SP={w["q_SP"].get():02X} '
-              f'N={st["q_N"].get()} V={st["q_V"].get()} D={st["q_D"].get()} '
-              f'I={st["q_I"].get()} Z={st["q_Z"].get()} C={st["q_C"].get()}')
         
 class MicrocodingROM(py4hw.AsynchronousROM):
 
@@ -450,3 +403,173 @@ class MicrocodingROM(py4hw.AsynchronousROM):
         frame.rowconfigure(0, weight=1)
 
         return frame
+    
+
+import punxa_6502.instruction_decode as idec
+
+class InstructionTracer(py4hw.Logic):
+    """Simulation-only. Prints one line per retired instruction, in the same
+    format as the debug output of ControlUnit6502Behavioral."""
+
+    # control signals that identify "an operand byte from PC is being latched"
+    SNOOP = ('sel_memory', 'sel_databus', 'e_IR', 'e_A', 'e_X', 'e_Y',
+             'e_MBR', 'e_MAR_lo', 'e_MAR_hi')
+
+    MEM_PC = 0      # sel_memory
+    DATA_MEM = 1    # sel_databus
+
+    def __init__(self, parent, name, retire, status, datapath, control=None):
+        super().__init__(parent, name)
+        self.addIn('retire', retire)
+        self.addIn('q_IR', status['q_IR'])
+        self.retire = retire
+        self.status = status
+        self.dp = datapath
+
+        self.ctl = {}
+        if control is not None:
+            for key in self.SNOOP:
+                self.ctl[key] = self.addIn('c_' + key, control[key])
+
+        self.pending = False        # retire seen on the previous cycle
+        self.pc_start = None        # PC of the instruction being executed
+        self.ops = []               # operand bytes of the current instruction
+        self.prev_rec = False       # operand recorded on the previous cycle
+
+    def isSynthesizable(self):
+        return False
+
+    def clock(self):
+        w = self.dp._wires
+
+        if self.pc_start is None:
+            self.pc_start = w['q_PC'].get()     # first instruction
+
+        # Report one cycle AFTER retire so the last micro-op has latched
+        if self.pending:
+            self.pending = False
+            self.report()
+            self.pc_start = w['q_PC'].get()     # PC of the next instruction
+            self.ops = []
+            self.prev_rec = False
+
+        self.snoop_operand()
+
+        if self.retire.get():
+            self.pending = True
+
+    def snoop_operand(self):
+        """Records the operand bytes like debug_operand() in the behavioral CU:
+        a byte read at PC and latched into A/X/Y/MBR/MAR_lo/MAR_hi."""
+        if not self.ctl:
+            return
+        c = {k: p.get() for k, p in self.ctl.items()}
+        latching = (c['e_A'] or c['e_X'] or c['e_Y'] or c['e_MBR']
+                    or c['e_MAR_lo'] or c['e_MAR_hi'])
+        rec = False
+        if (c['sel_memory'] == self.MEM_PC and c['sel_databus'] == self.DATA_MEM
+                and latching and not c['e_IR']):
+            from punxa_6502 import OPERAND_SIZE_MAP
+            _, mode = idec.ins_to_str(self.status['q_IR'].get())
+            # the cap and prev_rec ignore later reads that also use sel_memory=PC
+            # (e.g. the 2nd cycle of fetchMAR_MBR) and double-latched cycles
+            if len(self.ops) < OPERAND_SIZE_MAP[mode] and not self.prev_rec:
+                self.ops.append(self.dp._wires['databus'].get())
+                rec = True
+        self.prev_rec = rec
+
+    def report(self):
+        dp = self.dp._wires
+        st = self.status
+        ir = st['q_IR'].get()
+        mn, mode = idec.ins_to_str(ir)
+        b = self.ops
+        pc_start = self.pc_start
+
+        # label of the instruction address (printed before the line)
+        symbols = getattr(self.parent.parent, 'inv_symbols', {})
+        if pc_start in symbols:
+            print('{}:'.format(symbols[pc_start]))
+
+        # ---- operand text -------------------------------------------------
+        op = ''
+        if mode == idec.ADDRESSING_ACCUMULATOR:
+            op = 'A'
+        elif mode == idec.ADDRESSING_IMMEDIATE and len(b) >= 1:
+            op = f'#{b[0]:02X}'
+        elif mode == idec.ADDRESSING_RELATIVE and len(b) >= 1:
+            off = b[0] - 256 if b[0] & 0x80 else b[0]
+            op = f'${(pc_start + 2 + off) & 0xFFFF:04X}'
+        elif len(b) == 1:
+            op = f'${b[0]:02X}'
+        elif len(b) == 2:
+            op = f'${b[1]:02X}{b[0]:02X}'
+        op = {idec.ADDRESSING_ZEROPAGEX: '{},X', idec.ADDRESSING_ZEROPAGEY: '{},Y',
+              idec.ADDRESSING_ABSOLUTEX: '{},X', idec.ADDRESSING_ABSOLUTEY: '{},Y',
+              idec.ADDRESSING_INDIRECT: '({})', idec.ADDRESSING_INDIRECTX: '({},X)',
+              idec.ADDRESSING_INDIRECTY: '({}),Y'}.get(mode, '{}').format(op)
+
+        # ---- results ------------------------------------------------------
+        r = lambda name: dp['q_' + name].get()
+        reg = lambda name: f'{name}={r(name):02X}'
+        flags = lambda names: ' '.join(f'{n}={st["q_" + n].get()}' for n in names)
+        pc = f'PC={r("PC"):04X}'
+        sp = reg('SP')
+        target = {'LDA': 'A', 'LDX': 'X', 'LDY': 'Y', 'AND': 'A', 'ORA': 'A', 'EOR': 'A',
+                  'TAX': 'X', 'TAY': 'Y', 'TXA': 'A', 'TYA': 'A', 'TSX': 'X',
+                  'INX': 'X', 'INY': 'Y', 'DEX': 'X', 'DEY': 'Y'}
+        stored = {'STA': 'A', 'STX': 'X', 'STY': 'Y'}
+        compared = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}
+        branch = {'BCC': 'C', 'BCS': 'C', 'BNE': 'Z', 'BEQ': 'Z',
+                  'BPL': 'N', 'BMI': 'N', 'BVC': 'V', 'BVS': 'V'}    # flag tested
+        branch_taken_if = {'BCC': 0, 'BCS': 1, 'BNE': 0, 'BEQ': 1,
+                           'BPL': 0, 'BMI': 1, 'BVC': 0, 'BVS': 1}
+        flag = {'CLC': 'C', 'SEC': 'C', 'CLD': 'D', 'SED': 'D',
+                'CLI': 'I', 'SEI': 'I', 'CLV': 'V'}
+        res = []
+        if mn in target:
+            res += [reg(target[mn]), flags('NZ')]
+        elif mn in stored:
+            zp = mode in (idec.ADDRESSING_ZEROPAGE, idec.ADDRESSING_ZEROPAGEX,
+                          idec.ADDRESSING_ZEROPAGEY)
+            ea = r('MAR_lo') if zp else r('MAR')
+            res.append(f'[{ea:04X}]={r(stored[mn]):02X}')
+        elif mn in ('ADC', 'SBC'):
+            res += [reg('A'), flags('NVZC')]
+        elif mn in compared:
+            res += [reg(compared[mn]), flags('NZC')]
+        elif mn == 'BIT':
+            res += [reg('A'), flags('NVZ')]
+        elif mn in ('INC', 'DEC'):
+            res.append(flags('NZ'))
+        elif mn in ('ASL', 'LSR', 'ROL', 'ROR'):
+            if mode == idec.ADDRESSING_ACCUMULATOR:
+                res.append(reg('A'))
+            res.append(flags('NZC'))
+        elif mn in branch:
+            taken = (st['q_' + branch[mn]].get() == branch_taken_if[mn])
+            res.append(f'{flags(branch[mn])} {"taken" if taken else "not taken"} {pc}')
+        elif mn in flag:
+            res.append(flags(flag[mn]))
+        elif mn == 'TXS':
+            res.append(sp)
+        elif mn in ('PHA', 'PHP'):
+            v = r('A') if mn == 'PHA' else r('P')
+            res += [f'[{0x100 + ((r("SP") + 1) & 0xFF):04X}]={v:02X}', sp]
+        elif mn == 'PLA':
+            res += [f'[{0x100 + r("SP"):04X}]={r("A"):02X}', reg('A'), flags('NZ'), sp]
+        elif mn == 'PLP':
+            res += [flags('NVDIZC'), sp]
+        elif mn == 'JMP':
+            res.append(pc)
+        elif mn in ('JSR', 'RTS'):
+            res += [pc, sp]
+        elif mn == 'BRK':
+            res += [pc, sp, flags('I')]
+        elif mn == 'RTI':
+            res += [pc, sp, flags('NVDIZC')]
+
+        line = f'\t\t{mn} {op}'.rstrip()
+        if res:
+            line += '\t\t--> ' + ' '.join(res)
+        print(f'{pc_start:04X} - {ir:02X} ' + line)    
