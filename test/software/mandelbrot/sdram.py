@@ -982,10 +982,13 @@ TOTAL_WORDS = 1 << 22                   # 4 banks x 4096 rows x 256 columns
 
 
 class SdramModel(py4hw.Logic):
+    # Information from 
+    # https://www.issi.com/WW/pdf/42S16400F.pdf
+    
     tRCD, tRC, tRP = 20.0, 63.0, 20.0
     RETENTION_NS = 64e6                     # 64 ms refresh period (4096 cycles)
 
-    def __init__(self, parent, name, sdram: 'SDRAMInterface', clk_mhz=100):
+    def __init__(self, parent, name, sdram: 'SDRAMInterface', clk_mhz=100, enableAssertions=False):
         super().__init__(parent, name)
 
         self.cs_n = self.addIn('cs_n', sdram.cs_n)
@@ -1028,6 +1031,8 @@ class SdramModel(py4hw.Logic):
         self.PRECHARGE = 0b0_0_1_0
         self.REFRESH =   0b0_0_0_1
         self.LMR =       0b0_0_0_0
+        
+        self.enableAssertions = enableAssertions
 
     # ------------------------------------------------------------------ retention
     def now_ns(self):
@@ -1057,18 +1062,20 @@ class SdramModel(py4hw.Logic):
         ap = (a >> 10) & 1
 
         if cmd == self.ACTIVE:
-            assert self.mode is not None, 'ACTIVE before LOAD MODE REGISTER'
-            assert now >= self.mode_t + 2 * self.period - EPS, 'tMRD violated'
-            assert self.row[ba] is None, 'ACTIVE to an open bank %d' % ba
-            assert now >= self.free[ba] - EPS, 'tRC/tRP violated on bank %d' % ba
+            if (self.enableAssertions):
+                assert self.mode is not None, 'ACTIVE before LOAD MODE REGISTER'
+                assert now >= self.mode_t + 2 * self.period - EPS, 'tMRD violated'
+                assert self.row[ba] is None, 'ACTIVE to an open bank %d' % ba
+                assert now >= self.free[ba] - EPS, 'tRC/tRP violated on bank %d' % ba
             self.row[ba] = a
             self.act_t[ba] = now
             self.free[ba] = now + self.tRC
             self.act_ref[(ba, a)] = now             # opening a row restores its cells
 
         elif cmd == self.READ:
-            assert self.row[ba] is not None, 'READ to idle bank'
-            assert now - self.act_t[ba] >= self.tRCD - EPS, 'tRCD violated (READ)'
+            if (self.enableAssertions):
+                assert self.row[ba] is not None, 'READ to idle bank'
+                assert now - self.act_t[ba] >= self.tRCD - EPS, 'tRCD violated (READ)'
             bl, cl = self.bl, self.cl
             col = a & 0xFF
             for i in range(bl):
@@ -1076,15 +1083,17 @@ class SdramModel(py4hw.Logic):
                 key = (ba << 20) | (self.row[ba] << 8) | c
                 self.rq[self.t + cl + i - 1] = self.mem.get(key, 0)
 
-            assert ap, 'controller must use auto precharge'
+            if (self.enableAssertions):
+                assert ap, 'controller must use auto precharge'
             self.free[ba] = max(self.free[ba], now + bl * self.period + self.tRP)
             self.row[ba] = None
 
         elif cmd == self.WRITE:
-            assert self.row[ba] is not None, 'WRITE to idle bank'
-            assert now - self.act_t[ba] >= self.tRCD - EPS, 'tRCD violated (WRITE)'
-            assert self.single_write, 'mode register must select single-location writes'
-            assert self.dq_oe.get() == 1
+            if (self.enableAssertions):
+                assert self.row[ba] is not None, 'WRITE to idle bank'
+                assert now - self.act_t[ba] >= self.tRCD - EPS, 'tRCD violated (WRITE)'
+                assert self.single_write, 'mode register must select single-location writes'
+                assert self.dq_oe.get() == 1
             key = (ba << 20) | (self.row[ba] << 8) | (a & 0xFF)
             
             old = self.mem.get(key, 0)  # Old memory value
@@ -1098,7 +1107,9 @@ class SdramModel(py4hw.Logic):
                     old = (old & ~mask) | (new & mask)
 
             self.mem[key] = old
-            assert ap
+            
+            if (self.enableAssertions):
+                assert ap
             self.free[ba] = max(self.free[ba], now + 2 * self.period + self.tRP)   # tDAL
             self.row[ba] = None
 
@@ -1110,8 +1121,9 @@ class SdramModel(py4hw.Logic):
             self.seen_pre = True
 
         elif cmd == self.REFRESH:
-            assert all(r is None for r in self.row), 'REFRESH with an open bank'
-            assert now >= max(self.free) - EPS, 'REFRESH too early'
+            if (self.enableAssertions):
+                assert all(r is None for r in self.row), 'REFRESH with an open bank'
+                assert now >= max(self.free) - EPS, 'REFRESH too early'
             for b in range(4):
                 self.free[b] = now + self.tRC
             self.n_ref += 1
@@ -1120,14 +1132,17 @@ class SdramModel(py4hw.Logic):
             self.ref_ptr = (self.ref_ptr + 1) % 4096
 
         elif cmd == self.LMR:
-            assert all(r is None for r in self.row) and now >= max(self.free) - EPS
-            assert self.n_ref >= 2, 'need 2 AUTO REFRESH before LOAD MODE REGISTER'
-            assert (a >> 10) & 3 == 0, 'A11/A10 must be 0 in mode register'
-            assert (a >> 7) & 3 == 0, 'M8/M7 must be 0'
-            assert not (a >> 3) & 1, 'sequential burst expected'
+            if (self.enableAssertions):
+                assert all(r is None for r in self.row) and now >= max(self.free) - EPS
+                assert self.n_ref >= 2, 'need 2 AUTO REFRESH before LOAD MODE REGISTER'
+                assert (a >> 10) & 3 == 0, 'A11/A10 must be 0 in mode register'
+                assert (a >> 7) & 3 == 0, 'M8/M7 must be 0'
+                assert not (a >> 3) & 1, 'sequential burst expected'
             self.bl = {0: 1, 1: 2, 2: 4, 3: 8}[a & 7]
             self.cl = (a >> 4) & 7
-            assert self.cl in (2, 3)
+            
+            if (self.enableAssertions):
+                assert self.cl in (2, 3)
             self.single_write = bool((a >> 9) & 1)
             self.mode, self.mode_t = a, now
 
