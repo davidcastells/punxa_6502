@@ -1,12 +1,12 @@
-ASxxxx Linker V03.00 + NoICE + sdld,  page 1.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 1
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
 CABS                                00000000    00000000 =           0. bytes (ABS,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
      00000000  l_CABS                          
      00000000  l_CODEIVT                       
      00000000  l_DABS                          
@@ -24,172 +24,173 @@ CABS                                00000000    00000000 =           0. bytes (A
      0000000A  l_XINIT                         
      00000025  l_ZP                            
      00000026  s_OSEG                          
-     00000033  l_BSS                           
+     00000032  l_BSS                           
      00000034  l_RODATA                        
      00000045  l_GSINIT                        
      00000200  s_DATA                          
      00000200  s__DATA                         
      0000020A  s_BSS                           
-     0000023D  s_GSINIT                        
-     00000282  s_GSFINAL                       
-     00000288  s_CODE                          
-     00000BEA  l_CODE                          
-     00000E72  s_RODATA                        
-     00000EA6  s_XINIT                         
+     0000023C  s_GSINIT                        
+     00000281  s_GSFINAL                       
+     00000287  s_CODE                          
+     00000BA5  l_CODE                          
+     00000E2C  s_RODATA                        
+     00000E60  s_XINIT                         
      00008000  s__CODE                         
-ASxxxx Linker V03.00 + NoICE + sdld,  page 2.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 2
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
 CODEIVT0                            00000000    00000006 =           6. bytes (ABS,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 3.
-Hexadecimal  [32-Bits]
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+ASxxxx Linker V05.50.4-SDLD                                                         Page 3
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-.  .ABS.                            00000000    00000000 =           0. bytes (ABS,CON)
+.  .ABS.                            00000000    00000000 =           0. bytes (ABS,OVR)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-     00000000  .__.ABS.                           _moduint
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+     00000000  .__.ABS.                           __moduint
 
-ASxxxx Linker V03.00 + NoICE + sdld,  page 4.
-Hexadecimal  [32-Bits]
-
-Area                                    Addr        Size        Decimal Bytes (Attributes)
---------------------------------        ----        ----        ------- ----- ------------
-ZP                                  00000001    00000025 =          37. bytes (REL,CON,PAG)
-
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-     00000012  REGTEMP                            __sdcc_regs
-     00000012  ___SDCC_m6502_ret0                 __sdcc_regs
-     00000013  ___SDCC_m6502_ret1                 __sdcc_regs
-     00000014  ___SDCC_m6502_ret2                 __sdcc_regs
-     00000015  ___SDCC_m6502_ret3                 __sdcc_regs
-     00000016  ___SDCC_m6502_ret4                 __sdcc_regs
-     00000017  ___SDCC_m6502_ret5                 __sdcc_regs
-     00000018  DPTR                               __sdcc_regs
-     00000018  ___SDCC_m6502_ret6                 __sdcc_regs
-     00000019  ___SDCC_m6502_ret7                 __sdcc_regs
-
-ASxxxx Linker V03.00 + NoICE + sdld,  page 5.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 4
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-OSEG                                00000026    00000009 =           9. bytes (REL,OVR,PAG)
+ZP                                  00000001    00000025 =          37. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+     00000012  REGTEMP                            sdcc_regs
+     00000012  sdcc_vreg0                         sdcc_regs
+     00000013  sdcc_vreg1                         sdcc_regs
+     00000014  sdcc_vreg2                         sdcc_regs
+     00000015  sdcc_vreg3                         sdcc_regs
+     00000016  sdcc_vreg4                         sdcc_regs
+     00000017  sdcc_vreg5                         sdcc_regs
+     00000018  DPTR                               sdcc_regs
+     00000018  sdcc_vreg6                         sdcc_regs
+     00000019  sdcc_vreg7                         sdcc_regs
+
+ASxxxx Linker V05.50.4-SDLD                                                         Page 5
+Hexadecimal [32-Bits]                                                         
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+OSEG                                00000026    00000009 =           9. bytes (REL,OVR)
+
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+     00000026  ___divsint_PARM_2                  __divuint
+     00000026  ___divuint_PARM_2                  __divuint
      00000026  ___memcpy_PARM_2                   _memcpy
-     00000026  __divsint_PARM_2                   _divuint
-     00000026  __divuint_PARM_2                   _divuint
-     00000026  __modsint_PARM_2                   _divuint
-     00000026  __moduint_PARM_2                   _divuint
-     00000026  __mulint_PARM_2                    _mulint
-     00000026  _div_PARM_2                        _divuint
+     00000026  ___modsint_PARM_2                  __divuint
+     00000026  ___moduint_PARM_2                  __divuint
+     00000026  ___mulint_PARM_2                   __mulint
+     00000026  _div_PARM_2                        __divuint
      00000026  _memcpy_PARM_2                     _memcpy
      00000026  _memset_PARM_2                     _memset
      00000027  _memset_PARM_3                     _memset
      00000028  ___memcpy_PARM_3                   _memcpy
      00000028  _memcpy_PARM_3                     _memcpy
-ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 6
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
 DATA                                00000200    0000000A =          10. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
      00000200  _lut                               hello
 
-ASxxxx Linker V03.00 + NoICE + sdld,  page 7.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 7
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-BSS                                 0000020A    00000033 =          51. bytes (REL,CON)
+BSS                                 0000020A    00000032 =          50. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-     00000210  _vprintf_PARM_2                    vprintf
-     0000021F  __print_format_PARM_2              printf_large
-     00000221  __print_format_PARM_3              printf_large
-     00000223  __print_format_PARM_4              printf_large
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+     0000020F  _vprintf_PARM_2                    vprintf
+     0000021E  __print_format_PARM_2              printf_large
+     00000220  __print_format_PARM_3              printf_large
+     00000222  __print_format_PARM_4              printf_large
 
-ASxxxx Linker V03.00 + NoICE + sdld,  page 8.
-Hexadecimal  [32-Bits]
-
-Area                                    Addr        Size        Decimal Bytes (Attributes)
---------------------------------        ----        ----        ------- ----- ------------
-GSINIT                              0000023D    00000045 =          69. bytes (REL,CON)
-
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 9.
-Hexadecimal  [32-Bits]
+ASxxxx Linker V05.50.4-SDLD                                                         Page 8
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-GSFINAL                             00000282    00000006 =           6. bytes (REL,CON)
+GSINIT                              0000023C    00000045 =          69. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 10.
-Hexadecimal  [32-Bits]
-
-Area                                    Addr        Size        Decimal Bytes (Attributes)
---------------------------------        ----        ----        ------- ----- ------------
-CODE                                00000288    00000BEA =        3050. bytes (REL,CON)
-
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-     00000288  _putchar                           hello
-     000002A2  _displayNum                        hello
-     000002E4  _delay                             hello
-     00000315  _printTemp                         hello
-     000003CA  _main                              hello
-     00000403  ___memcpy                          _memcpy
-     00000403  _memcpy                            _memcpy
-     00000435  _memset                            _memset
-     00000461  __moduchar                         _moduchar
-     0000046A  __divuchar                         _divuchar
-     00000473  __divuint                          _divuint
-     0000047B  ___udivmod16                       _divuint
-     000004A4  ___sdcc_external_startup           _startup
-     000004AC  _vprintf                           vprintf
-     000004CD  _printf                            vprintf
-     000005B4  __print_format                     printf_large
-     00000E1F  _strlen                            _strlen
-     00000E35  __mulint                           _mulint
-     00000E67  __sdcc_indirect_jsr                
-     00000E6A  __moduint                          _moduint
-
-ASxxxx Linker V03.00 + NoICE + sdld,  page 11.
-Hexadecimal  [32-Bits]
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+ASxxxx Linker V05.50.4-SDLD                                                         Page 9
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-RODATA                              00000E72    00000034 =          52. bytes (REL,CON)
+GSFINAL                             00000281    00000006 =           6. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 12.
-Hexadecimal  [32-Bits]
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+ASxxxx Linker V05.50.4-SDLD                                                          Page 10
+Hexadecimal [32-Bits]                                                         
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-XINIT                               00000EA6    0000000A =          10. bytes (REL,CON)
+CODE                                00000287    00000BA5 =        2981. bytes (REL,CON)
 
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 13.
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+     00000287  _putchar                           hello
+     000002A1  _displayNum                        hello
+     000002D9  _delay                             hello
+     00000304  _printTemp                         hello
+     000003B9  _main                              hello
+     000003EC  ___memcpy                          _memcpy
+     000003EC  _memcpy                            _memcpy
+     0000041C  _memset                            _memset
+     00000443  ___sdcc_external_startup           __sdcc_external_startup
+     00000446  ___moduchar                        __moduchar
+     00000454  _vprintf                           vprintf
+     00000475  _printf                            vprintf
+     00000552  __print_format                     printf_large
+     00000D9F  ___divuchar                        __divuchar
+     00000DA8  ___mulint                          __mulint
+     00000DDA  _strlen                            _strlen
+     00000DF0  sdcc_indirect_jsr                  sdcc_indirect_jsr
+     00000DF3  ___divuint                         __divuint
+     00000DFB  ___udivmod16                       __divuint
+     00000E24  ___moduint                         __moduint
+
+ASxxxx Linker V05.50.4-SDLD                                                          Page 11
+Hexadecimal [32-Bits]                                                         
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+RODATA                              00000E2C    00000034 =          52. bytes (REL,CON)
+
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+ASxxxx Linker V05.50.4-SDLD                                                          Page 12
+Hexadecimal [32-Bits]                                                         
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+XINIT                               00000E60    0000000A =          10. bytes (REL,CON)
+
+         Value  Global                             Global Defined In Module
+         -----  --------------------------------   ------------------------
+ASxxxx Linker V05.50.4-SDLD                                                          Page 13
+Hexadecimal [32-Bits]                                                         
 
 Files Linked                              [ module(s) ]
 
@@ -200,36 +201,37 @@ hello.rel                                 [ hello ]
 
 Libraries Linked                          [ object file ]
 
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libc.lib
                                           [ memcpy.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ _memset.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libc.lib
+                                          [ memset.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
+                                          [ sdcc_regs.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
+                                          [ __sdcc_external_startup.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
                                           [ _moduchar.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ _divuchar.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ __sdcc_regs.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ _divuint.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ _startup.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libc.lib
                                           [ vprintf.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libc.lib
                                           [ printf_large.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ strlen.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
+                                          [ _divuchar.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
                                           [ _mulint.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
-                                          [ __sdcc_indirect_jsr.rel ]
-/usr/local/bin/../share/sdcc/lib/mos6502/mos6502.lib
+/usr/local/bin/../share/sdcc/lib/mos6502/libc.lib
+                                          [ strlen.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
+                                          [ sdcc_indirect_jsr.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
+                                          [ _divuint.rel ]
+/usr/local/bin/../share/sdcc/lib/mos6502/libsdcc.lib
                                           [ _moduint.rel ]
 
-ASxxxx Linker V03.00 + NoICE + sdld,  page 14.
+ASxxxx Linker V05.50.4-SDLD                                                          Page 14
+Hexadecimal [32-Bits]                                                         
 
-User Base Address Definitions
+User Area Base Address Definitions
 
 _CODE = 0x8000
 ZP = 0x0001
