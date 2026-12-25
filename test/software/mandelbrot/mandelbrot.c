@@ -122,23 +122,29 @@ void printTemp()
 
 void testMem()
 {
-    unsigned char* pSDRAM = (unsigned char*) SDRAM_BASE;
+    volatile unsigned char* pSDRAM = (unsigned char*) SDRAM_BASE;
     int i;
     unsigned char v;
+    unsigned char buffer[4];
     
-    for (i = 0; i < 0x400; i++)
+    for (i = 0; i < 0x4; i++)
     {
         v = (unsigned char) (i & 0xFF);
         pSDRAM[i] = v;
-        printf("Write %04X=%02Xn", (unsigned int) &pSDRAM[i], v);
+        // printf("Write %04X=%02Xn", (unsigned int) &pSDRAM[i], v);
     }
     
-    delay(-1);
+    //delay(-1);
+    v = 0;
     
-    for (i = 0; i < 0x400; i++)
+    for (i = 0; i < 0x4; i++)
     {
-        v = pSDRAM[i] = v;
-        printf("Rread %04X=%02Xn", (unsigned int) &pSDRAM[i], v);
+        buffer[i] = pSDRAM[i];
+    }
+    
+    for (i = 0; i < 0x4; i++)
+    {
+        printf("Rread %04X=%02Xn", (unsigned int) &pSDRAM[i], buffer[i]);
     }
 }
 
@@ -146,10 +152,11 @@ void main(void)
 {
     signed char i = 0;
     
-    printf("Hello World 6502!\n");
+    //printf("Hello World 6502!\n");
     
-    testMem();
-    /*while (1)
+    
+    while (1) testMem();
+    /*
     {
         displayNum(i);
         i++;
