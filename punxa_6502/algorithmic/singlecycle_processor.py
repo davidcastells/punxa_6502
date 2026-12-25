@@ -2,7 +2,9 @@ import py4hw
 
 import punxa_6502
 
-
+def printi(ins, st):
+    print(f'{ins:12} --> {st}')
+    
 # Info from
 # https://www.masswerk.at/6502/6502_instruction_set.html
 # https://retrogamecoders.com/6502-processor/6502-instructions/
@@ -75,7 +77,7 @@ class SingleCycle6502(py4hw.Logic):
             elif (self.operandLen == 2):
                 ops = f'{self.operand[0]:02X} {self.operand[1]:02X}'
                 
-            print(f'{pc:04X} = 0x{self.ins:02X} {ops:10} - ', end='' )
+            print(f'{pc:04X} = {self.ins:02X} {ops:10} - ', end='' )
             
             yield from self.execute()
 
@@ -160,22 +162,22 @@ class SingleCycle6502(py4hw.Logic):
                    
         if (addressing == punxa_6502.ADDRESSING_IMPLIED):
             w = 0
-            ws = '     '
+            ws = ''
         elif (addressing == punxa_6502.ADDRESSING_ACCUMULATOR): 
             w = self.A
-            ws = '     '
+            ws = ''
         elif (addressing == punxa_6502.ADDRESSING_IMMEDIATE): 
             w = v[0]
-            ws = f'#{w:02X}    '
+            ws = f'#{w:02X}'
         elif (addressing == punxa_6502.ADDRESSING_RELATIVE): 
             w = py4hw.IntegerHelper.c2_to_signed(v[0], 8)
             if (w >= 0):
-                ws = f'+{w:4}  '
+                ws = f'+{w:4}'
             else:
-                ws = f'{w:4}  '                
+                ws = f'{w:4}'                
         elif (addressing == punxa_6502.ADDRESSING_ABSOLUTE):
             add = v[0] | v[1] << 8
-            ws = f'{add:04X}  '
+            ws = f'{add:04X}'
             if not(isStore) and not(isJump):
                 w = yield from self.memoryRead(add)
                 ms = f'[{add:04X}]={w:02X} '
@@ -279,19 +281,19 @@ class SingleCycle6502(py4hw.Logic):
             self.N = self.A >> 7
             self.Z = (self.A == 0) & 1
 
-            print(f'ADC {ws}\t--> {ms}A={self.A:02X} C={self.C} N={self.N} Z={self.Z} D={self.D}')
+            printi(f'ADC {ws}',f'{ms}A={self.A:02X} C={self.C} N={self.N} Z={self.Z} D={self.D}')
         elif (op == 'AND'):
             self.A = self.A & w
             self.N = self.A >> 7
             self.Z = (self.A == 0) & 1
-            print(f'AND {ws} \t--> {ms}A={self.A:02X} N={self.N} Z={self.Z}')
+            printi(f'AND {ws}',f'{ms}A={self.A:02X} N={self.N} Z={self.Z}')
         elif (op == 'ASL'):
             if (addressing == punxa_6502.ADDRESSING_ACCUMULATOR):
                 self.C = (self.A >> 7) & 1
                 self.A = (self.A << 1) & 0xFF
                 self.N = self.A >> 7
                 self.Z = (self.A == 0) & 1
-                print(f'ASL {ws} \t--> A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ASL {ws}',f'A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
             else:
                 # Memory addressing modes (ZeroPage, Absolute, ZeroPage,X, Absolute,X)
                 self.C = (w >> 7) & 1
@@ -299,132 +301,132 @@ class SingleCycle6502(py4hw.Logic):
                 self.N = (R >> 7) & 1
                 self.Z = (R == 0) & 1
                 yield from self.memoryWrite(add, R)
-                print(f'ASL {ws} \t--> {ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ASL {ws}',f'{ms}[{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'BCC'):
             if (self.C == 0):
                 self.pc += w
-                print(f'BCC {w:3} \t--> (C={self.C}) pc={self.pc:04X}' )
+                printi(f'BCC {w:3}',f'(C={self.C}) pc={self.pc:04X}' )
             else:
-                print(f'BCC {w:3} \t--> (C={self.C})' )
+                printi(f'BCC {w:3}',f'(C={self.C})' )
         elif (op == 'BCS'):
             if (self.C):
                 self.pc += w
-                print(f'BCS {w:3} \t--> (C={self.C}) pc={self.pc:04X}' )
+                printi(f'BCS {w:3}',f'(C={self.C}) pc={self.pc:04X}' )
             else:
-                print(f'BCS {w:3} \t--> (C={self.C})' )
+                printi(f'BCS {w:3}',f'(C={self.C})' )
         elif (op == 'BEQ'):
             if (self.Z):
                 self.pc += w
-                print(f'BEQ {w:3} \t--> (Z={self.Z}) pc={self.pc:04X}' )
+                printi(f'BEQ {w:3}',f'(Z={self.Z}) pc={self.pc:04X}' )
             else:
-                print(f'BEQ {w:3} \t--> (Z={self.Z})' )
+                printi(f'BEQ {w:3}',f'(Z={self.Z})' )
         elif (op == 'BIT'):
             # N and V are copied from the operand; Z tests A & M; A is not written
             self.N = (w >> 7) & 1
             self.V = (w >> 6) & 1
             self.Z = ((self.A & w) == 0) & 1
-            print(f'BIT {ws} \t--> {ms}N={self.N} V={self.V} Z={self.Z}')
+            printi(f'BIT {ws}',f'{ms}N={self.N} V={self.V} Z={self.Z}')
         elif (op == 'BMI'):
             if (self.N):
                 self.pc += w
-                print(f'BMI {w:3} \t--> (N={self.N}) pc={self.pc:04X}' )
+                printi(f'BMI {w:3}',f'(N={self.N}) pc={self.pc:04X}' )
             else:
-                print(f'BMI {w:3} \t--> (N={self.N})' )
+                printi(f'BMI {w:3}',f'(N={self.N})' )
         elif (op == 'BNE'):
             if (self.Z == 0):
                 self.pc += w
-                print(f'BNE {w:3} \t--> (Z={self.Z}) pc={self.pc:04X}' )
+                printi(f'BNE {w:3}',f'(Z={self.Z}) pc={self.pc:04X}' )
             else:
-                print(f'BNE {w:3} \t--> (Z={self.Z})' )
+                printi(f'BNE {w:3}',f'(Z={self.Z})' )
         elif (op == 'BPL'):
             if (self.N == 0):
                 self.pc += w
-                print(f'BPL {w:3} \t--> (N={self.N}) pc={self.pc:04X}' )
+                printi(f'BPL {w:3}',f'(N={self.N}) pc={self.pc:04X}' )
             else:
-                print(f'BPL {w:3} \t--> (N={self.N})' )
+                printi(f'BPL {w:3}',f'(N={self.N})' )
         elif (op == 'BVC'):
             if (self.V == 0):
                 self.pc += w
-                print(f'BVC {w:3} \t--> (V={self.V}) pc={self.pc:04X}' )
+                printi(f'BVC {w:3}',f'(V={self.V}) pc={self.pc:04X}' )
             else:
-                print(f'BVC {w:3} \t--> (V={self.V})' )
+                printi(f'BVC {w:3}',f'(V={self.V})' )
         elif (op == 'BVS'):
             if (self.V):
                 self.pc += w
-                print(f'BVS {w:3} \t--> (V={self.V}) pc={self.pc:04X}' )
+                printi(f'BVS {w:3}',f'(V={self.V}) pc={self.pc:04X}' )
             else:
-                print(f'BVS {w:3} \t--> (V={self.V})' )
+                printi(f'BVS {w:3}',f'(V={self.V})' )
         elif (op == 'CLC'):
             self.C = 0
-            print('CLC     \t--> C=0')
+            printi('CLC','C=0')
         elif (op == 'CLD'):
             self.D = 0
-            print(f'CLD {ws} \t--> {ms}D={self.D}')            
+            printi(f'CLD {ws}',f'{ms}D={self.D}')            
         elif (op == 'CLI'):
             self.I = 0
-            print(f'CLI {ws} \t--> I={self.I}')
+            printi(f'CLI {ws}',f'I={self.I}')
         elif (op == 'CLV'):
             self.V = 0
-            print(f'CLV {ws} \t--> V={self.V}')
+            printi(f'CLV {ws}',f'V={self.V}')
         elif (op == 'CMP'):
             cmp = (self.A - w) & 0xFF
             self.C = (self.A >= w) & 1
             self.Z = (self.A == w) & 1
             self.N = (cmp >> 7) & 1
-            print(f'CMP {ws}\t--> {ms}C={self.C} N={self.N} Z={self.Z}')
+            printi(f'CMP {ws}',f'{ms}C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'CPX'):
             cmp = (self.X - w) & 0xFF
             self.C = (self.X >= w) & 1
             self.Z = (self.X == w) & 1
             self.N = (cmp >> 7) & 1
-            print(f'CPX {ws}\t--> {ms}C={self.C} N={self.N} Z={self.Z}')
+            printi(f'CPX {ws}',f'{ms}C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'CPY'):
             cmp = (self.Y - w) & 0xFF
             self.C = (self.Y >= w) & 1
             self.Z = (self.Y == w) & 1
             self.N = (cmp >> 7) & 1
-            print(f'CPY {ws}\t--> C={self.C} N={self.N} Z={self.Z}')
+            printi(f'CPY {ws}',f'C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'DEC'):
             R = (w - 1) & 0xFF
             self.N = R >> 7
             self.Z = (R == 0) & 1
             yield from self.memoryWrite(add, R)
-            print(f'DEC \t\t--> {ms} [{add:04X}]={R:02X} N={self.N} Z={self.Z}')
+            printi('DEC',f'{ms}[{add:04X}]={R:02X} N={self.N} Z={self.Z}')
         elif (op == 'DEX'):
             self.X = (self.X - 1) & 0xFF
             self.N = self.X >> 7
             self.Z = (self.X == 0) & 1
-            print(f'DEX \t\t--> X={self.X:02X} N={self.N} Z={self.Z}')            
+            printi('DEX',f'X={self.X:02X} N={self.N} Z={self.Z}')            
         elif (op == 'DEY'):
             self.Y = (self.Y - 1) & 0xFF
             self.N = self.Y >> 7
             self.Z = (self.Y == 0) & 1
-            print(f'DEY \t\t--> Y={self.Y:02X} N={self.N} Z={self.Z}')            
+            printi('DEY',f'Y={self.Y:02X} N={self.N} Z={self.Z}')            
         elif (op == 'EOR'):
             self.A = (self.A ^ w) & 0xFF
             self.N = (self.A >> 7) & 1
             self.Z = (self.A == 0) & 1
-            print(f'EOR {ws} \t--> {ms}A={self.A:02X} N={self.N} Z={self.Z}')
+            printi(f'EOR {ws}',f'{ms}A={self.A:02X} N={self.N} Z={self.Z}')
         elif (op == 'INC'):
             R = (w + 1) & 0xFF;
             self.N = (R >> 7) & 1
             self.Z = (R == 0) & 1
             yield from self.memoryWrite(add, R)
-            print(f'INC \t\t--> {ms} [{add:04X}]={R:02X} N={self.N} Z={self.Z}')
+            printi('INC',f'{ms} [{add:04X}]={R:02X} N={self.N} Z={self.Z}')
         elif (op == 'INX'):
             self.X = (self.X + 1) & 0xFF
             self.N = (self.X >> 7) & 1
             self.Z = (self.X == 0) & 1
-            print(f'INX \t\t--> X={self.X:02X} N={self.N} Z={self.Z}')
+            printi('INX',f'X={self.X:02X} N={self.N} Z={self.Z}')
         elif (op == 'INY'):
             self.Y = (self.Y + 1) & 0xFF
             self.N = (self.Y >> 7) & 1
             self.Z = (self.Y == 0) & 1
-            print(f'INY \t\t--> Y={self.Y:02X} N={self.N} Z={self.Z}')            
+            printi('INY',f'Y={self.Y:02X} N={self.N} Z={self.Z}')            
         elif (op == 'JMP'):
             if (addressing == punxa_6502.ADDRESSING_ABSOLUTE):
                 self.pc = add
-                print(f'JMP {ws}\t--> pc={self.pc:04X}')
+                printi(f'JMP {ws}',f'pc={self.pc:04X}')
             elif (addressing == punxa_6502.ADDRESSING_INDIRECT):
                 # add currently holds the vector address from v[0] | v[1] << 8
                 # (or if using zero-page indirect depending on assembler, let's read properly)
@@ -439,10 +441,10 @@ class SingleCycle6502(py4hw.Logic):
                     
                 ptr_hi = yield from self.memoryRead(hi_addr)
                 self.pc = (ptr_hi << 8) | ptr_lo
-                print(f'JMP (${ptr_addr:04X}) \t--> pc={self.pc:04X}')
+                printi(f'JMP (${ptr_addr:04X})',f'pc={self.pc:04X}')
             else:
                 self.pc = add
-                print(f'JMP {ws}\t--> pc={self.pc:04X}')
+                printi(f'JMP {ws}',f'pc={self.pc:04X}')
                 
         elif (op == 'JSR'):
             ra = self.pc -1
@@ -451,22 +453,22 @@ class SingleCycle6502(py4hw.Logic):
             self.pc = add
             sph = yield from self.push8(rah)            
             spl = yield from self.push8(ral)
-            print(f'JSR {ws}\t--> [{sph:04X}]={rah:02X} [{spl:04X}]={ral:02X} pc={self.pc:04X}')            
+            printi(f'JSR {ws}', f'[{sph:04X}]={rah:02X} [{spl:04X}]={ral:02X} pc={self.pc:04X}')            
         elif (op == 'LDA'):
             self.A = w
             self.N = w >> 7
             self.Z = (self.A == 0) & 1
-            print(f'LDA {ws} \t--> {ms}A={w:02X} N={self.N} Z={self.Z}')
+            printi(f'LDA {ws}',f'{ms}A={w:02X} N={self.N} Z={self.Z}')
         elif (op == 'LDX'):
             self.X = w
             self.N = w >> 7
             self.Z = (self.X == 0) & 1
-            print(f'LDX {ws} \t--> {ms}X={w:02X} N={self.N} Z={self.Z}')
+            printi(f'LDX {ws}',f'{ms}X={w:02X} N={self.N} Z={self.Z}')
         elif (op == 'LDY'):
             self.Y = w
             self.N = w >> 7
             self.Z = (self.Y == 0) & 1
-            print(f'LDY {ws} \t--> {ms}Y={w:02X} N={self.N} Z={self.Z}')
+            printi(f'LDY {ws}',f'{ms}Y={w:02X} N={self.N} Z={self.Z}')
         elif (op == 'LSR'):
             # Logical shift right: bit0 -> C, 0 -> bit7, so N is always 0
             if (addressing == punxa_6502.ADDRESSING_ACCUMULATOR):
@@ -474,7 +476,7 @@ class SingleCycle6502(py4hw.Logic):
                 self.A = (self.A >> 1) & 0x7F
                 self.N = 0
                 self.Z = (self.A == 0) & 1
-                print(f'LSR {ws} \t--> A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'LSR {ws}',f'A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
             else:
                 # Memory addressing modes (ZeroPage, Absolute, ZeroPage,X, Absolute,X)
                 self.C = w & 1
@@ -482,15 +484,15 @@ class SingleCycle6502(py4hw.Logic):
                 self.N = 0
                 self.Z = (R == 0) & 1
                 yield from self.memoryWrite(add, R)
-                print(f'LSR {ws} \t--> {ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'LSR {ws}',f'{ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'NOP'):
             # No operation: fetch() already moved the PC past the opcode
-            print('NOP \t\t-->')
+            print('NOP')
         elif (op == 'ORA'):
             self.A = self.A | w
             self.N = self.A >> 7
             self.Z = (self.A == 0) & 1
-            print(f'ORA {ws} \t--> {ms}A={self.A:02X} N={self.N} Z={self.Z}')
+            printi(f'ORA {ws}',f'{ms}A={self.A:02X} N={self.N} Z={self.Z}')
         elif (op == 'ROL'):
             pC = self.C
             if (addressing == punxa_6502.ADDRESSING_ACCUMULATOR):
@@ -498,7 +500,7 @@ class SingleCycle6502(py4hw.Logic):
                 self.A = ((self.A << 1) | pC) & 0xFF
                 self.N = (self.A >> 7) & 1
                 self.Z = (self.A == 0) & 1
-                print(f'ROL {ws} \t--> A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ROL {ws}',f'A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
             else:
                 # Memory addressing modes (ZeroPage, Absolute, ZeroPage,X, Absolute,X)
                 self.C = (w >> 7) & 1
@@ -506,7 +508,7 @@ class SingleCycle6502(py4hw.Logic):
                 self.N = (R >> 7) & 1
                 self.Z = (R == 0) & 1
                 yield from self.memoryWrite(add, R)
-                print(f'ROL {ws} \t--> {ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ROL {ws}',f'{ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'ROR'):
             pC = self.C
             if (addressing == punxa_6502.ADDRESSING_ACCUMULATOR):
@@ -514,14 +516,14 @@ class SingleCycle6502(py4hw.Logic):
                 self.A = (pC << 7) | (self.A >> 1)
                 self.N = (self.A >> 7) & 1
                 self.Z = (self.A == 0) & 1
-                print(f'ROR {ws} \t--> A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ROR {ws}',f'A={self.A:02X} C={self.C} N={self.N} Z={self.Z}')
             else:
                 self.C = w & 1
                 R = (pC << 7) | (w >> 1)
                 self.N = (R >> 7) & 1
                 self.Z = (R == 0) & 1
                 yield from self.memoryWrite(add, R)
-                print(f'ROR {ws} \t--> {ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
+                printi(f'ROR {ws}',f'{ms} [{add:04X}]={R:02X} C={self.C} N={self.N} Z={self.Z}')
         elif (op == 'SBC'):
             sA = (self.A >> 7) & 1
             sM = (w >> 7) & 1
@@ -571,50 +573,48 @@ class SingleCycle6502(py4hw.Logic):
             self.A = R & 0xFF
             self.N = (self.A >> 7) & 0x01
             self.Z = (self.A == 0) & 0x01
-
-            print(f'SBC {ws}\t--> {ms}A={self.A:02X} C={self.C} N={self.N} Z={self.Z} D={self.D} V={self.V}')
-
+            printi(f'SBC {ws}',f'{ms}A={self.A:02X} C={self.C} N={self.N} Z={self.Z} D={self.D} V={self.V}')
         elif (op == 'SEC'):
             self.C = 1
-            print(f'SEC {ws} \t--> {ms}C={self.C}')            
+            printi(f'SEC {ws}',f'{ms}C={self.C}')            
         elif (op == 'SED'):
             self.D = 1
-            print(f'SED {ws} \t--> {ms}D={self.D}')            
+            printi(f'SED {ws}',f'{ms}D={self.D}')            
         elif (op == 'SEI'):
             self.I = 1
-            print(f'SEI {ws} \t--> I={self.I}')
+            printi(f'SEI {ws}',f'I={self.I}')
         elif (op == 'STA'):
             yield from self.memoryWrite(add, self.A)
-            print(f'STA {ws} \t--> [{add:04X}]={self.A:02X}')
+            printi(f'STA {ws}',f'[{add:04X}]={self.A:02X}')
         elif (op == 'STX'):
             yield from self.memoryWrite(add, self.X)
-            print(f'STX {ws} \t--> [{add:04X}]={self.X:02X}')
+            printi(f'STX {ws}',f'[{add:04X}]={self.X:02X}')
         elif (op == 'STY'):
             yield from self.memoryWrite(add, self.Y)
-            print(f'STY {ws} \t--> [{add:04X}]={self.Y:02X}')
+            printi(f'STY {ws}',f'[{add:04X}]={self.Y:02X}')
         elif (op == 'TAX'):
             self.X = self.A
             self.N = self.X >> 7
             self.Z = (self.X == 0) & 1
-            print(f'TAX \t\t--> Y={self.Y:02X} N={self.N} Z={self.Z}')
+            printi('TAX',f'Y={self.Y:02X} N={self.N} Z={self.Z}')
         elif (op == 'TAY'):
             self.Y = self.A
             self.N = self.Y >> 7
             self.Z = (self.Y == 0) & 1
-            print(f'TAY \t\t--> Y={self.Y:02X} N={self.N} Z={self.Z}')
+            printi('TAY',f'Y={self.Y:02X} N={self.N} Z={self.Z}')
         elif (op == 'TSX'):
             self.X = self.SP
             self.N = self.X >> 7
             self.Z = (self.X == 0) & 1
-            print(f'TSX \t\t--> X=0x{self.X:02X} N={self.N} Z={self.Z}')
+            printi('TSX',f'X=0x{self.X:02X} N={self.N} Z={self.Z}')
         elif (op == 'TXA'):
             self.A = self.X            
             self.N = self.A >> 7
             self.Z = (self.A == 0) & 1
-            print(f'TXA \t\t--> A={self.A:02X} N={self.N} Z={self.Z}')
+            printi('TXA',f'A={self.A:02X} N={self.N} Z={self.Z}')
         elif (op == 'TXS'):
             self.SP = self.X            
-            print(f'TXS \t\t--> SP={self.SP:02X}')
+            printi('TXS',f'SP={self.SP:02X}')
         elif (op == 'TYA'):
             self.A = self.Y
             self.N = self.A >> 7
@@ -660,7 +660,7 @@ class SingleCycle6502(py4hw.Logic):
             self.pc = rah << 8 | ral
             self.pc += 1
             
-            print(f'RTS \t\t--> SP[{sph:04X}]={rah:02X} SP[{spl:04X}]={ral:02X} pc={self.pc:04X}')
+            printi(f'RTS',f'SP[{sph:04X}]={rah:02X} SP[{spl:04X}]={ral:02X} pc={self.pc:04X}')
             
         else:
             # Fail loudly, like MultiCycle6502: an ignored opcode would act as a NOP
@@ -675,10 +675,15 @@ class SingleCycle6502(py4hw.Logic):
         self.mem.read.prepare(1)
         self.mem.write.prepare(0)
         yield
-        yield
+        
+        while not self.mem.resp.get():   # hold the request until the slave answers
+            yield
+            
+        v = self.mem.read_data.get()
         self.mem.read.prepare(0)
         yield
-        return self.mem.read_data.get()
+        
+        return v
 
     def memoryWrite(self, address, v):
         
@@ -688,9 +693,13 @@ class SingleCycle6502(py4hw.Logic):
         self.mem.write_data.prepare(v)
         self.mem.be.prepare(1)
         yield
+        
         self.mem.write.prepare(0)
         self.mem.be.prepare(0)
-        yield
+        
+        while not self.mem.resp.get():   # hold the request until the slave answers
+            yield
+        
 
     def getRegister(self, r):
         r = r.upper()
