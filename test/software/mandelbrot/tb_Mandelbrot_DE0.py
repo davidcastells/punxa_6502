@@ -130,7 +130,7 @@ def buildHw(arch):
     sdram_if = sdram.SDRAMInterface(hw, 'sdram')
     
     sdram.SdramWindow(hw, 'window', port_s, ctrl)
-    sdram.SdramController(hw, 'ctrl', ctrl, sdram_if, clk_mhz=50, burst_len=1, init_us=0)
+    sdram.SdramController(hw, 'ctrl', ctrl, sdram_if, clk_mhz=50, burst_len=1) #, init_us=0)
     sdram.SdramModel(hw, 'memory', sdram_if, 50)
     
     from intelhex import IntelHex
@@ -243,9 +243,9 @@ def buildHw(arch):
         #watch.extend(py4hw.debug.getPorts(bus))
         wvf = py4hw.Waveform(hw, 'wvf', watch)        
 
-buildHw('sc')   # Single Cycle
+#buildHw('sc')   # Single Cycle
 
 #buildHw('mc')  # microcoded control unit version
-#buildHw('be')   # behavioral control unit
+buildHw('be')   # behavioral control unit
 
 
