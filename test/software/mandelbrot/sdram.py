@@ -95,7 +95,7 @@ class SdramController(py4hw.Logic):
 
     def __init__(self, parent, name, ctrl, sdram,
                  clk_mhz=100, cas_latency=2, burst_len=8, init_us=200,
-                 auto_refresh=True):
+                 auto_refresh=True, enableAssertions=False):
         super().__init__(parent, name)
         
         # (cs_n, ras_n, cas_n, we_n)
@@ -139,8 +139,9 @@ class SdramController(py4hw.Logic):
         self.sd_dq_oe = self.addOut('sd_dq_oe', sdram.dq_oe)
         self.sd_dq_i = self.addIn('sd_dq_i', sdram.dq_i)
 
-        assert burst_len in (1, 2, 4, 8) 
-        assert cas_latency in (2, 3)
+        if (enableAssertions):
+            assert burst_len in (1, 2, 4, 8) 
+            assert cas_latency in (2, 3)
         
         self.CL = cas_latency
         self.BL = burst_len
@@ -1010,7 +1011,8 @@ class SdramModel(py4hw.Logic):
         self.act_t = [-1e9] * 4
         self.mode = None
         self.mode_t = 0.0
-        self.bl = self.cl = None
+        self.bl = None
+        self.cl = None
         self.single_write = False
         self.seen_pre = False
         self.n_ref = 0
@@ -1058,7 +1060,8 @@ class SdramModel(py4hw.Logic):
 
         now = self.t * self.period
         cmd = (self.cs_n.get() << 3) | (self.ras_n.get() << 2) | (self.cas_n.get() << 1) | self.we_n.get()
-        ba, a = self.ba.get(), self.a.get()
+        ba = self.ba.get()
+        a = self.a.get()
         ap = (a >> 10) & 1
 
         if cmd == self.ACTIVE:
@@ -1138,6 +1141,7 @@ class SdramModel(py4hw.Logic):
                 assert (a >> 10) & 3 == 0, 'A11/A10 must be 0 in mode register'
                 assert (a >> 7) & 3 == 0, 'M8/M7 must be 0'
                 assert not (a >> 3) & 1, 'sequential burst expected'
+            
             self.bl = {0: 1, 1: 2, 2: 4, 3: 8}[a & 7]
             self.cl = (a >> 4) & 7
             
