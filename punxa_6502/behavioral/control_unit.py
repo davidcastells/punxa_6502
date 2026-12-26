@@ -143,9 +143,7 @@ Rules imposed by the py4hw transpiler (verified on py4hw 03bc66a):
     copied in __init__ as self.NAME = ...
     (class attributes or bare module names become uninitialized integers)
   * match/case only with value patterns (no '|' patterns)
-  * no run() and no propagate() methods in this class
-  * each output is prepared exactly once per cycle: the control word is
-    computed in local v_* variables and prepared at the end
+  
 """
 import py4hw
 from punxa_6502.alu import ALU
@@ -269,6 +267,7 @@ S_VEC0       = 113    # BRK: loadVector_to_MAR(), MAR = $FFFF
 S_VEC1       = 114
 S_VEC2       = 115    # MAR_lo - 1: MAR = $FFFE
 S_VEC3       = 116
+S_WWAIT      = 117    # Wait for resp after Write
 
 # ---- datapath encodings (same values as ControlUnit6502Algorithmic) -------
 DATA_ALU = 0     # sel_databus
@@ -428,6 +427,7 @@ class ControlUnit6502Behavioral(py4hw.Logic):
         self.S_VEC1 = S_VEC1
         self.S_VEC2 = S_VEC2
         self.S_VEC3 = S_VEC3
+        self.S_WWAIT = S_WWAIT
         
         
         self.DATA_ALU = DATA_ALU
@@ -785,94 +785,190 @@ class ControlUnit6502Behavioral(py4hw.Logic):
             self._debug_ops.append(self.parent.children['datapath']._wires['databus'].get())
 
         @py4hw.do_not_synthesize
+        def debug_write():
+            # value being written to memory (STx, INC, DEC, shifts)
+            self._debug_wdata = self.parent.children['datapath']._wires['databus'].get()
+            
+        @py4hw.do_not_synthesize
         def debug_retire(taken):
             # taken: for a branch, whether it was taken
             dp = self.parent.children['datapath']._wires
+            r = lambda name: dp['q_' + name].get()
+            f = lambda names: ' '.join(f'{n}={self.status["q_" + n].get()}' for n in names)
+    
             mn, mode = id.ins_to_str(ir)
             b = self._debug_ops
-            op = ''
-            if mode == id.ADDRESSING_ACCUMULATOR:
-                op = 'A'
-            elif mode == id.ADDRESSING_IMMEDIATE:
-                op = f'#{b[0]:02X}'
-            elif mode == id.ADDRESSING_RELATIVE:
-                off = b[0] - 256 if b[0] & 0x80 else b[0]
-                op = f'${(self._debug_pc + 2 + off) & 0xFFFF:04X}'
-            elif len(b) == 1:
-                op = f'${b[0]:02X}'
-            elif len(b) == 2:
-                op = f'${b[1]:02X}{b[0]:02X}'
-            op = {id.ADDRESSING_ZEROPAGEX: '{},X', id.ADDRESSING_ZEROPAGEY: '{},Y',
-                  id.ADDRESSING_ABSOLUTEX: '{},X', id.ADDRESSING_ABSOLUTEY: '{},Y',
-                  id.ADDRESSING_INDIRECT: '({})', id.ADDRESSING_INDIRECTX: '({},X)',
-                  id.ADDRESSING_INDIRECTY: '({}),Y'}.get(mode, '{}').format(op)
-
-            r = lambda name: dp['q_' + name].get()
-            reg = lambda name: f'{name}={r(name):02X}'
-            flags = lambda names: ' '.join(f'{n}={self.status["q_" + n].get()}' for n in names)
-            pc = f'PC={r("PC"):04X}'
-            sp = reg('SP')
-            target = {'LDA': 'A', 'LDX': 'X', 'LDY': 'Y', 'AND': 'A', 'ORA': 'A', 'EOR': 'A',
-                      'TAX': 'X', 'TAY': 'Y', 'TXA': 'A', 'TYA': 'A', 'TSX': 'X',
-                      'INX': 'X', 'INY': 'Y', 'DEX': 'X', 'DEY': 'Y'}
+            pc = r('PC')
+            sp = r('SP')
+            stack = lambda offset: 0x0100 | ((sp + offset) & 0xFF)
+    
             stored = {'STA': 'A', 'STX': 'X', 'STY': 'Y'}
+            loaded = {'LDA': 'A', 'LDX': 'X', 'LDY': 'Y'}
             compared = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}
+            shifts = ('ASL', 'LSR', 'ROL', 'ROR')
             branch = {'BCC': 'C', 'BCS': 'C', 'BNE': 'Z', 'BEQ': 'Z',
-                      'BPL': 'N', 'BMI': 'N', 'BVC': 'V', 'BVS': 'V'}    # flag tested
-            flag = {'CLC': 'C', 'SEC': 'C', 'CLD': 'D', 'SED': 'D',
-                    'CLI': 'I', 'SEI': 'I', 'CLV': 'V'}
-            res = []
-            if mn in target:
-                res += [reg(target[mn]), flags('NZ')]
+                      'BPL': 'N', 'BMI': 'N', 'BVC': 'V', 'BVS': 'V'}
+    
+            # value read from memory (or immediate), before the operation
+            w = None
+            if mn in loaded:
+                w = r(loaded[mn])
+            elif mn in compared or mn in ('ADC', 'SBC', 'AND', 'ORA', 'EOR', 'BIT'):
+                w = r('MBR')
+            elif mn == 'INC':
+                w = (self._debug_wdata - 1) & 0xFF
+            elif mn == 'DEC':
+                w = (self._debug_wdata + 1) & 0xFF
+            elif mn in shifts and mode != id.ADDRESSING_ACCUMULATOR:
+                # rebuild the original operand from the result and the carry
+                res, c = self._debug_wdata, self.status['q_C'].get()
+                if mn in ('ASL', 'ROL'):
+                    w = (res >> 1) | (c << 7)
+                else:
+                    w = ((res << 1) & 0xFF) | c
+    
+            # operand text (ws), effective address (add), memory text (ms)
+            ws = ''
+            ms = ''
+            add = 0
+            if mode == id.ADDRESSING_IMMEDIATE:
+                ws = f'#{b[0]:02X}'
+            elif mode == id.ADDRESSING_ZEROPAGE:
+                add = b[0]
+                ws = f'${add:02X}  '
+                ms = f'[{add:04X}]'
+            elif mode in (id.ADDRESSING_ZEROPAGEX, id.ADDRESSING_ZEROPAGEY):
+                i = 'X' if mode == id.ADDRESSING_ZEROPAGEX else 'Y'
+                add = (b[0] + r(i)) & 0xFF
+                ws = f'${b[0]:02X},{i}'
+                ms = f'[{b[0]:04X}+{r(i):02X}]'
+            elif mode == id.ADDRESSING_ABSOLUTE:
+                add = b[0] | b[1] << 8
+                ws = f'{add:04X}'
+                ms = f'[{add:04X}]'
+            elif mode in (id.ADDRESSING_ABSOLUTEX, id.ADDRESSING_ABSOLUTEY):
+                i = 'X' if mode == id.ADDRESSING_ABSOLUTEX else 'Y'
+                base = b[0] | b[1] << 8
+                add = (base + r(i)) & 0xFFFF
+                ws = f'{base:04X},{i}'
+                ms = f'[{base:04X}+{r(i):02X}]'
+            elif mode == id.ADDRESSING_INDIRECTX:
+                add = r('MAR')
+                ws = f'(${b[0]:02X},X)'
+                ms = f'[{b[0]:04X}+{r("X"):02X}]={add:04X}->[{add:04X}]'
+            elif mode == id.ADDRESSING_INDIRECTY:
+                add = r('MAR')
+                ptr = (add - r('Y')) & 0xFFFF
+                ws = f'(${b[0]:02X}),Y'
+                ms = f'[{b[0]:04X}]={ptr:04X}->[{ptr:04X}+{r("Y"):02X}]'
+            ms = f'{ms}={w:02X} ' if (ms and w is not None) else ''
+    
+            name = f'{mn} {ws}'
+            if mn in loaded:
+                st = f'{ms}{loaded[mn]}={w:02X} {f("NZ")}'
             elif mn in stored:
-                # zero page modes write at 00:MAR_lo, the others at MAR
-                zp = mode in (id.ADDRESSING_ZEROPAGE, id.ADDRESSING_ZEROPAGEX, id.ADDRESSING_ZEROPAGEY)
-                ea = r('MAR_lo') if zp else r('MAR')
-                res.append(f'[{ea:04X}]={r(stored[mn]):02X}')
-            elif mn in ('ADC', 'SBC'):
-                res += [reg('A'), flags('NVZC')]
+                st = f'[{add:04X}]={r(stored[mn]):02X}'
+            elif mn == 'ADC':
+                st = f'{ms}A={r("A"):02X} {f("CNZD")}'
+            elif mn == 'SBC':
+                st = f'{ms}A={r("A"):02X} {f("CNZDV")}'
+            elif mn in ('AND', 'ORA', 'EOR'):
+                st = f'{ms}A={r("A"):02X} {f("NZ")}'
             elif mn in compared:
-                res += [reg(compared[mn]), flags('NZC')]
+                st = f'{ms}{f("CNZ")}'
             elif mn == 'BIT':
-                res += [reg('A'), flags('NVZ')]
+                st = f'{ms}{f("NVZ")}'
             elif mn in ('INC', 'DEC'):
-                res.append(flags('NZ'))
-            elif mn in ('ASL', 'LSR', 'ROL', 'ROR'):
+                sep = ' ' if mn == 'INC' else ''
+                name = mn
+                st = f'{ms}{sep}[{add:04X}]={self._debug_wdata:02X} {f("NZ")}'
+            elif mn in shifts:
                 if mode == id.ADDRESSING_ACCUMULATOR:
-                    res.append(reg('A'))
-                res.append(flags('NZC'))
+                    st = f'A={r("A"):02X} {f("CNZ")}'
+                else:
+                    sep = '' if mn == 'ASL' else ' '
+                    st = f'{ms}{sep}[{add:04X}]={self._debug_wdata:02X} {f("CNZ")}'
             elif mn in branch:
-                res.append(f'{flags(branch[mn])} {"taken" if taken else "not taken"} {pc}')
-            elif mn in flag:
-                res.append(flags(flag[mn]))
+                off = b[0] - 256 if b[0] & 0x80 else b[0]
+                name = f'{mn} {off:3}'
+                st = f'({f(branch[mn])})' + (f' pc={pc:04X}' if taken else '')
+            elif mn in ('CLC', 'SEC'):
+                name, st = mn, f('C')
+            elif mn in ('CLD', 'SED'):
+                st = f('D')
+            elif mn in ('CLI', 'SEI'):
+                st = f('I')
+            elif mn == 'CLV':
+                st = f('V')
+            elif mn in ('INX', 'DEX', 'TAX'):
+                st = f'X={r("X"):02X} {f("NZ")}'
+            elif mn in ('INY', 'DEY', 'TAY'):
+                st = f'Y={r("Y"):02X} {f("NZ")}'
+            elif mn in ('TXA', 'TYA'):
+                st = f'A={r("A"):02X} {f("NZ")}'
+            elif mn == 'TSX':
+                st = f'X=0x{r("X"):02X} {f("NZ")}'
             elif mn == 'TXS':
-                res.append(sp)
-            elif mn in ('PHA', 'PHP'):
-                # pushed at 01:(SP+1); PHP pushes P with B and bit 5 set (= q_P)
-                v = r('A') if mn == 'PHA' else r('P')
-                res += [f'[{0x100 + ((r("SP") + 1) & 0xFF):04X}]={v:02X}', sp]
+                st = f'SP={sp:02X}'
+            elif mn == 'PHA':
+                st = f'SP[{stack(1):04X}]={r("A"):02X}'
+            elif mn == 'PHP':
+                st = f'[{stack(1):04X}]={r("P"):02X} SP={sp:02X}'
             elif mn == 'PLA':
-                res += [f'[{0x100 + r("SP"):04X}]={r("A"):02X}', reg('A'), flags('NZ'), sp]
+                st = f'[{stack(0):04X}]={r("A"):02X} A={r("A"):02X} {f("NZ")} SP={sp:02X} '
             elif mn == 'PLP':
-                res += [flags('NVDIZC'), sp]
+                st = f'[{stack(0):04X}]={r("MBR"):02X} {f("NVDIZC")} SP={sp:02X}'
             elif mn == 'JMP':
-                res.append(pc)
-            elif mn in ('JSR', 'RTS'):
-                res += [pc, sp]
+                target = b[0] | b[1] << 8
+                name = f'JMP (${target:04X})' if mode == id.ADDRESSING_INDIRECT else f'JMP {target:04X}'
+                st = f'pc={pc:04X}'
+            elif mn == 'JSR':
+                ra = (self._debug_pc + 2) & 0xFFFF
+                st = (f'[{stack(2):04X}]={ra >> 8:02X} [{stack(1):04X}]={ra & 0xFF:02X} '
+                      f'pc={pc:04X}')
+            elif mn == 'RTS':
+                ra = (pc - 1) & 0xFFFF
+                st = (f'SP[{stack(0):04X}]={ra >> 8:02X} SP[{stack(-1):04X}]={ra & 0xFF:02X} '
+                      f'pc={pc:04X}')
             elif mn == 'BRK':
-                res += [pc, sp, flags('I')]
+                st = f'pc={pc:04X} SP={sp:02X} {f("I")}'
             elif mn == 'RTI':
-                res += [pc, sp, flags('NVDIZC')]
+                st = f'pc={pc:04X} SP={sp:02X} {f("NVDIZC")}'
+            else:
+                st = ''
+    
+            ops = ' '.join(f'{v:02X}' for v in b)
+            prefix = f'{self._debug_pc:04X} = {ir:02X} {ops:10} - '
+    
+            if mn == 'NOP':
+                print(prefix + 'NOP')
+            elif mn in ('PHA', 'PHP', 'PLA', 'PLP', 'TYA'):
+                print(prefix + f'{mn:12} --> {st}')
+            else:
+                print(prefix + f'{name:12} --> {st}')
 
-            line = f'\t\t{mn} {op}'.rstrip()
-            if res:
-                line += '\t\t--> ' + ' '.join(res)
-            print(line)
-
+        # states that latch read data
+        read_latch = (self.state == self.S_FETCH2 or self.state == self.S_OPR2
+                or self.state == self.S_ADL2 or self.state == self.S_ADH2
+                or self.state == self.S_ZPR2 or self.state == self.S_LDM2
+                or self.state == self.S_POP2 or self.state == self.S_RTS3
+                or self.state == self.S_RTS9 or self.state == self.S_IND4
+                # fetchMAR_A() (LDA, shifts) skips S_LDM2
+                or (self.state == self.S_LDM3 and (is_lda or is_shift)))
+        read_wait = read_latch and not self.status['mem_resp'].get()
+        
         # ---------------- next state and control word -----------------------
         if self.reset.get():
             v_sel_memory = self.MEM_PC
             self.state = self.S_RESET
+        elif read_wait:
+            # stay in this state and hold the request
+            # (sel_memory already keeps its value by default)
+            v_mem_read = 1
+            v_alu_op = self.control['alu_op'].get()
+            if self.state == self.S_LDM3:
+                v_sel_databus = self.DATA_MEM
+                v_e_A = 1
         else:
             match self.state:
                 # ======== reset and fetch ========================================
@@ -888,7 +984,6 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self._debug_ops = []
                         if pc in self.parent.inv_symbols.keys():
                             print('{}:'.format(self.parent.inv_symbols[pc]))
-                        print(f'{pc:04X} - ', end='')
                     
                     debug_fetch()
                     
@@ -1072,6 +1167,11 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         self.state = self.S_RTS0
                     else:
                         # unknown (illegal) opcode
+                        @py4hw.do_not_synthesize
+                        def debug_halt():
+                            print(f'{self._debug_pc:04X} = {ir:02X} - not handled')
+
+                        debug_halt()
                         self.state = self.S_HALT
 
                 # ======== incPC(), shared, returns to ret_state ==================
@@ -1163,8 +1263,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
 
                 # ======== stack: PHA, PHP, PLA ====================================
                 case self.S_PSH1:
-                    # pushA()/pushP() 2nd cycle; sel_memory stays on the stack
-                    self.state = self.S_DSP0
+                    self.wret = self.S_DSP0
+                    self.state = self.S_WWAIT
                 case self.S_DSP0:
                     # decSP(): SP = SP - 1
                     v_alu_op = self.ALU_OP_DEC
@@ -1538,16 +1638,16 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                         v_alu_sel_MBR = 1
                     self.state = self.S_ST1
                 case self.S_ST1:
-                    v_sel_memory = self.MEM_PC
+                    debug_write()
+                    
                     if ir == self.OPCODE_INC_ABS:
-                        # PC was already incremented before the read
-                        self.state = self.S_RETIRE
+                        self.wret = self.S_RETIRE
                     elif is_shift:
-                        # restore A
-                        self.state = self.S_RESTA0
+                        self.wret = self.S_RESTA0
                     else:
                         self.ret_state = self.S_RETIRE
-                        self.state = self.S_PC_INC
+                        self.wret = self.S_PC_INC
+                    self.state = self.S_WWAIT
 
                 # ======== byte at MAR -> A/X/Y/MBR (fetchMAR_A/X/Y/MBR) ==========
                 # fetchMAR_A() (LDA, shifts abs and abs,X) loads A during the two
@@ -1661,8 +1761,8 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_alu_sel_PC_hi = 1
                     self.state = self.S_JSR1
                 case self.S_JSR1:
-                    # write completes; sel_memory stays on the stack
-                    self.state = self.S_JSR2
+                    self.wret = self.S_JSR2
+                    self.state = self.S_WWAIT
                 case self.S_JSR2:
                     # decSP()
                     v_alu_op = self.ALU_OP_DEC
@@ -1680,8 +1780,10 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     v_alu_op = self.ALU_OP_BYPASS
                     v_alu_sel_PC_lo = 1
                     self.state = self.S_JSR5
+                    
                 case self.S_JSR5:
-                    self.state = self.S_JSR6
+                    self.wret = self.S_JSR6
+                    self.state = self.S_WWAIT
                 case self.S_JSR6:
                     # decSP()
                     v_alu_op = self.ALU_OP_DEC
@@ -1697,6 +1799,11 @@ class ControlUnit6502Behavioral(py4hw.Logic):
                     else:
                         # JSR: transferMAR_to_PC()
                         self.state = self.S_JMP0
+                case self.S_WWAIT:
+                    v_alu_op = self.control['alu_op'].get()
+                    if self.status['mem_resp'].get():
+                        self.state = self.wret
+                
                 case self.S_PSHP:
                     # BRK pushP(): mem[01:SP] = P with bits 4 and 5 set, I still old
                     v_sel_memory = self.MEM_SP
