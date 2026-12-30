@@ -99,7 +99,7 @@ class SdramController(py4hw.Logic):
         super().__init__(parent, name)
         
         # (cs_n, ras_n, cas_n, we_n)
-        self.NOP =       0b0_1_1_1
+        self.NOP =       0b1_1_1_1
         self.ACTIVE =    0b0_0_1_1
         self.READ =      0b0_1_0_1
         self.WRITE =     0b0_1_0_0
